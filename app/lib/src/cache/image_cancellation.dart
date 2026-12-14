@@ -42,7 +42,7 @@ import 'dart:async';
 /// cancellation.cancel(); // waiting fails with the code cancelled
 /// ```
 final class ImageCancellation {
-  final Completer<void> _cancelled = Completer<void>();
+  final Completer<void> _cancelled = Completer<void>.sync();
 
   /// Whether [cancel] was called.
   bool get isCancelled => _cancelled.isCompleted;

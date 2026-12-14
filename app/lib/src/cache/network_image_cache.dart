@@ -274,10 +274,14 @@ final class NetworkImageCache {
 
   /// Deletes the image of [url] and its files, the partial file of a
   /// paused download included, so that the next request downloads it
-  /// again. A download of it that runs goes on.
+  /// again. A download of it that runs goes on; one that a pause just
+  /// stopped is let finish first, so that the bytes it keeps go too.
   Future<void> remove(Uri url) async {
     final open = await _opening.ready();
     final key = MediaKey.of(url);
+    if (_downloads.of(key) case final stopping? when stopping.isAborted) {
+      await stopping.settled;
+    }
     await _partials.delete(key);
     if (open.find(key) case final entry?) {
       await open.remove(entry);

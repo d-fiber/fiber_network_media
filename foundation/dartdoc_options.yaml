@@ -1,0 +1,6 @@
+dartdoc:
+  exclude:
+    - schema.g
+    - tables.g
+  errors:
+    - unresolved-doc-reference

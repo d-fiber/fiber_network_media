@@ -1,0 +1,6 @@
+targets:
+  $default:
+    builders:
+      fiber_database:tables:
+        options:
+          module: network_media_cache

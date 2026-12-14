@@ -1,0 +1,23 @@
+name: fiber_network_media_example
+description: Videos saved to watch offline, kept by fiber_network_media.
+publish_to: none
+
+resolution: workspace
+
+environment:
+  sdk: ">=3.13.0 <4.0.0"
+  flutter: ">=3.47.0"
+
+dependencies:
+  clock: ^1.1.2
+  fiber_network_media: ^1.0.0
+  flutter:
+    sdk: flutter
+  material_ui: ^1.13.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

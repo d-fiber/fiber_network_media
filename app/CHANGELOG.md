@@ -1,0 +1,16 @@
+## 1.0.0
+
+* Adds `NetworkImageView`, which draws the image of a URL with its blurhash or a `placeholder` while it loads, fades it in, sizes a missing side from the stored ratio, decodes at `cacheWidth` or `cacheHeight`, and draws `errorBuilder` on a failure.
+* Adds `CachedImageProvider`, the image provider of a cached image for an `Image`, a `DecorationImage` or `precacheImage`, and `BlurHashImage`, which draws a blurhash alone.
+* Adds `NetworkImageCache`, which downloads each `http` or `https` image once, keeps it on the device for its time to live, asks the server again with `If-None-Match` and `If-Modified-Since` once it expired, and gives it with `image`, `peek`, `progressOf`, `remove` and `clear`.
+* Adds `NetworkImageCache.configure` and `NetworkImageCacheOptions`: `ttl` (30 days), `maxBytes` (500000000), `maxConcurrentDownloads` (6), `timeout` (30 seconds), `headers` and `blurHashHeader`.
+* Evicts the expired images, the files no entry holds and the images used least recently over `maxBytes`, sparing the images in use, and leaves the media of other kinds alone.
+* Computes the size and the `BlurHash` of each image away from the UI thread, or keeps the blurhash the caller or the server gives.
+* Adds `NetworkImageViewController`, which starts, pauses, resumes, cancels and retries the image of a `NetworkImageView` with `isStartedAutomatically: false`, and follows its `status`, `progress`, `image`, `error` and `isAttached`.
+* Adds `ImageDownloadController`, the same calls for one URL without a widget, plus `lookUp`, and the sealed `ImageDownloadState` with its `ImageDownloadStatus` and `DownloadProgress`.
+* Resumes a paused download from the bytes kept, with `Range` and `If-Range`, when the server allows it, and shares one download between the widgets and controllers of a URL.
+* Drops the decoded images the services delete through `fiber_services_network_media`, so they download again the next time they are drawn.
+* Keeps the bytes in the HTTP cache of the browser on the web, and only the size, the blurhash and the time to live in the database.
+* Adds `NetworkImageException` and `NetworkImageErrorCode`, with the `retryAfter` a server asks after a 429 or a 503.
+* Adds `ImageCancellation`, which lets a caller of `image` give up waiting.
+* Adds `startNetworkImageCacheForTest` in `package:fiber_app_network_media/testing.dart`.

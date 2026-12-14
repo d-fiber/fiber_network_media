@@ -1,0 +1,14 @@
+## 1.0.0
+
+* Adds `MediaEntries`, the entries of the media fetched from the network, kept in one table of the encrypted database for every `MediaKind`: `image`, `video`, `audio`, `document` and `other`.
+* Finds, saves, marks as used, deletes and clears entries, and lists the expired ones, the least recently used ones, their files, and the `count`, `totalBytes` and `MediaUsage` of each kind.
+* Adds `MediaEntry`, with the type, the file, the size, the `ETag` and `Last-Modified` of a medium, its times, the facts of its kind (`width`, `height`, `blurHash`, `duration`, `bitRate`, `channelCount`, `sampleRate`) and `MediaExtras` for any other fact.
+* Adds `MediaKind.of`, `MediaKind.ofMimeType` and `MediaKind.ofUrl`, which read the kind from the `Content-Type` or from the extension of the URL.
+* Adds `MediaKey.of`, the SHA-256 of a URL, and `MediaFileName.of`, the name of its file with the extension of its type.
+* Adds `MediaFiles` in `package:fiber_network_media/files.dart`, which streams the bytes to the disk through a partial file, resumes after the bytes already written, and reads a range back.
+* Adds `MediaFiles.ofKind` and `MediaFiles.folderOf`, the folder of each kind in the cache folder of the app, shared by the app and the services.
+* Adds `MediaEviction`, which purges the expired media, sweeps the files no entry holds and keeps one kind, or every kind, under a budget, sparing the media in use.
+* Adds `NetworkMediaChanges` and `MediaRemoval`, which tell the app what the services deleted.
+* Adds `MediaStorageException` and `MediaStorageErrorCode`, thrown when the folder cannot be created or a file cannot be written.
+* Adds `MediaEntries.inMemory` for tests.
+* Adds `package:fiber_network_media/caching.dart` for a cache of the app: `MediaCache.open`, `MediaCache.inMemory` and `MediaCache.removals`, and `MediaCacheEntries`, which finds, stores, marks as used and evicts its own media, without the measures and the announcements of the services.

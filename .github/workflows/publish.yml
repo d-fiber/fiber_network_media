@@ -1,0 +1,80 @@
+name: Publish
+
+on:
+  workflow_dispatch:
+
+jobs:
+  package:
+    name: Package of the tag
+    if: github.ref_type == 'tag' && contains(github.ref_name, '-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      folder: ${{ steps.folder.outputs.folder }}
+      version: ${{ steps.folder.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - id: folder
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          name="${TAG%-v*}"
+          version="${TAG##*-v}"
+          for pubspec in */pubspec.yaml; do
+            folder="${pubspec%/pubspec.yaml}"
+            if [[ "$(sed -n 's/^name:[[:space:]]*\([^[:space:]]*\).*/\1/p' "$pubspec" | head -n 1)" == "$name" ]]; then
+              actual="$(sed -n 's/^version:[[:space:]]*\([^[:space:]]*\).*/\1/p' "$pubspec" | head -n 1)"
+              if [[ "$actual" != "$version" ]]; then
+                echo "$pubspec is at $actual, not $version." >&2
+                exit 1
+              fi
+              echo "folder=$folder" >> "$GITHUB_OUTPUT"
+              echo "version=$version" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "No package is named $name." >&2
+          exit 1
+
+  publish:
+    name: Publish to pub.dev
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: pub.dev
+    permissions:
+      id-token: write
+    defaults:
+      run:
+        working-directory: ${{ needs.package.outputs.folder }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter pub publish --force
+
+  github-release:
+    name: GitHub release
+    needs: [package, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          FOLDER: ${{ needs.package.outputs.folder }}
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          awk -v heading="## $VERSION" '
+            $0 == heading { inside = 1; next }
+            inside && /^## / { exit }
+            inside { print }
+          ' "$FOLDER/CHANGELOG.md" > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" --title "${TAG%-v*} $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag

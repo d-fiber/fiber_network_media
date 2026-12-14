@@ -367,6 +367,24 @@ void main() {
     expect(download.served.ranges.last, isNull);
   });
 
+  test('remove called at once after a pause deletes the bytes the pause '
+      'keeps', () async {
+    // Arrange
+    final download = await _Download.start();
+    download.controller.start();
+    await eventually(condition: () => (download.controller.progress?.receivedBytes ?? 0) >= _size ~/ 3);
+    download.controller.pause();
+
+    // Act
+    await download.harness.cache.remove(download.harness.server.url('/clip.png'));
+
+    // Assert
+    expect(download.partNames, isEmpty);
+    final bytes = await download.resumeToEnd();
+    expect(bytes, patternOf(_size));
+    expect(download.served.ranges, [null, null]);
+  });
+
   test('the bytes of a pause are deleted at the next launch', () async {
     // Arrange
     final download = await _Download.start();

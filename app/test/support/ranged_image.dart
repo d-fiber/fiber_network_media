@@ -118,7 +118,9 @@ final class RangedImage {
     }
     statuses.add(response.statusCode);
     response.contentLength = bytes.length - from;
-    for (var at = from; at < bytes.length; at += chunkSize) {
+    var isClosed = false;
+    response.done.then<void>((_) {}, onError: (Object _) => isClosed = true).ignore();
+    for (var at = from; at < bytes.length && !isClosed; at += chunkSize) {
       await Future<void>.delayed(chunkDelay);
       final end = at + chunkSize > bytes.length ? bytes.length : at + chunkSize;
       response.add(bytes.sublist(at, end));

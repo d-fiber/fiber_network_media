@@ -1,9 +1,22 @@
-# fiber_services_network_media
+<h1 align="center">fiber_services_network_media</h1>
 
-[![pub package](https://img.shields.io/pub/v/fiber_services_network_media.svg)](https://pub.dev/packages/fiber_services_network_media)
-[![CI](https://github.com/d-fiber/fiber_network_media/actions/workflows/ci.yml/badge.svg)](https://github.com/d-fiber/fiber_network_media/actions/workflows/ci.yml)
+<p align="center">
+  <strong>A store that lists, counts and deletes the media the app keeps from the network, kind by kind, for a storage screen or a cleanup job of the services.</strong>
+</p>
 
-A store that lists, counts and deletes the media the app keeps from the network, kind by kind, for a storage screen or a cleanup job of the services.
+<p align="center">
+  <a href="https://pub.dev/packages/fiber_services_network_media"><img src="https://img.shields.io/pub/v/fiber_services_network_media.svg" alt="pub version"></a>
+  <a href="https://github.com/d-fiber/fiber_network_media/actions/workflows/ci.yml"><img src="https://github.com/d-fiber/fiber_network_media/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://pub.dev/packages/fiber_services_network_media/score"><img src="https://img.shields.io/pub/points/fiber_services_network_media" alt="pub points"></a>
+  <a href="https://github.com/d-fiber/fiber_network_media/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-proprietary-lightgrey.svg" alt="License"></a>
+</p>
+
+<p align="center">
+  <a href="https://pub.dev/documentation/fiber_services_network_media/latest/">API reference</a> |
+  <a href="https://github.com/d-fiber/fiber_network_media/blob/main/services/example/lib/main.dart">Example</a> |
+  <a href="https://github.com/d-fiber/fiber_network_media/blob/main/services/CHANGELOG.md">Changelog</a> |
+  <a href="https://github.com/d-fiber/fiber_network_media">All the fiber_network_media packages</a>
+</p>
 
 It reads the same table and the same folders as the app, so what it deletes is gone for the app too, and it draws nothing.
 
@@ -13,7 +26,7 @@ It reads the same table and the same folders as the app, so what it deletes is g
 flutter pub add fiber_services_network_media
 ```
 
-## Usage
+## Quick start
 
 ```dart
 import 'package:fiber_services_network_media/fiber_services_network_media.dart';
@@ -33,4 +46,7 @@ Future<void> main() async {
 
 See [`example/lib/main.dart`](https://github.com/d-fiber/fiber_network_media/blob/main/services/example/lib/main.dart) for a storage screen that counts and clears the media of each kind.
 
-The changes are in [CHANGELOG.md](https://github.com/d-fiber/fiber_network_media/blob/main/services/CHANGELOG.md).
+
+## License
+
+Copyright (C) 2026 Fiber. All rights reserved. The terms are in [LICENSE](https://github.com/d-fiber/fiber_network_media/blob/main/LICENSE).

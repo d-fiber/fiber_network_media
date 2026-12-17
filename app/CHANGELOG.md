@@ -1,7 +1,3 @@
-## 1.0.1
-
-* Requires `fiber_network_media` 1.0.1, `fiber_observable` 1.0.1, `fiber_parity` 1.0.1, `clock` 1.1.3, `http` 1.7.0, `http_parser` 4.1.3 and `meta` 1.19.0 or later, their latest versions.
-
 ## 1.0.0
 
 * Adds `NetworkImageView`, which draws the image of a URL with its blurhash or a `placeholder` while it loads, fades it in, sizes a missing side from the stored ratio, decodes at `cacheWidth` or `cacheHeight`, and draws `errorBuilder` on a failure.

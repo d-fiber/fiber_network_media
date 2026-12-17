@@ -1,7 +1,3 @@
-## 1.0.1
-
-* Requires `fiber_network_media` 1.0.1, `clock` 1.1.3 and `meta` 1.19.0 or later, their latest versions.
-
 ## 1.0.0
 
 * Adds `NetworkMediaStore`, which reads the media the app keeps from the network, opened with `NetworkMediaStore.open` and released with `close`.

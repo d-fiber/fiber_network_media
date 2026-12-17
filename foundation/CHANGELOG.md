@@ -1,3 +1,7 @@
+## 1.0.1
+
+* Requires `fiber_database` 1.0.1, `clock` 1.1.3, `crypto` 3.0.8 and `meta` 1.19.0 or later, their latest versions.
+
 ## 1.0.0
 
 * Adds `MediaEntries`, the entries of the media fetched from the network, kept in one table of the encrypted database for every `MediaKind`: `image`, `video`, `audio`, `document` and `other`.

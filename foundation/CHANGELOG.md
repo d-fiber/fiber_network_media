@@ -1,3 +1,7 @@
+## 1.0.2
+
+* Requires `fiber_database` 1.1.0 or later, its latest version.
+
 ## 1.0.1
 
 * Requires `fiber_database` 1.0.1, `clock` 1.1.3, `crypto` 3.0.8 and `meta` 1.19.0 or later, their latest versions.

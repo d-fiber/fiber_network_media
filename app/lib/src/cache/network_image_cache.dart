@@ -109,7 +109,7 @@ final class NetworkImageCache {
   ///   NetworkImageCache.instance.progressOf(url).listen(show);
   /// }
   /// ```
-  static final Observable<bool> isInitialized = _isInitialized.toObservable();
+  static final Observable<bool> isInitialized = _isInitialized.observable();
 
   NetworkImageCache._({required this.options, required CacheEnvironment environment}) : _environment = environment {
     final client = ImageHttpClient(client: environment.client, options: options);

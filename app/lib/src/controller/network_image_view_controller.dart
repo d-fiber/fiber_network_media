@@ -131,21 +131,21 @@ final class NetworkImageViewController extends ChangeNotifier
 
   /// Where the download is, without the data of its state: idle, queued,
   /// running, paused, completed, failed or cancelled.
-  Observable<ImageDownloadStatus> get status => _status.toObservable();
+  Observable<ImageDownloadStatus> get status => _status.observable();
 
   /// How far the download went, while it runs or is paused, `null`
   /// otherwise.
-  Observable<DownloadProgress?> get progress => _progress.toObservable();
+  Observable<DownloadProgress?> get progress => _progress.observable();
 
   /// The image once it is on the device, `null` until then.
-  Observable<CachedImage?> get image => _image.toObservable();
+  Observable<CachedImage?> get image => _image.observable();
 
   /// Why the download failed, `null` unless it failed.
-  Observable<NetworkImageException?> get error => _error.toObservable();
+  Observable<NetworkImageException?> get error => _error.observable();
 
   /// Whether a widget shows this controller now: every call does nothing
   /// while it is `false`.
-  Observable<bool> get isAttached => _isAttached.toObservable();
+  Observable<bool> get isAttached => _isAttached.observable();
 
   /// Whether [dispose] was called: every call then does nothing.
   bool get isDisposed => _isDisposed;

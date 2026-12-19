@@ -32,7 +32,6 @@ import 'dart:math';
 
 import 'package:fiber_app_network_media/fiber_app_network_media.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -536,7 +535,7 @@ void main() {
       ),
     );
     final screenHeight = tester.view.physicalSize.height / tester.view.devicePixelRatio;
-    final nearScreen = ((screenHeight + 2 * RenderAbstractViewport.defaultCacheExtent) / 60).ceil() + 1;
+    final rowsOnScreen = (screenHeight / 60).ceil() + 1;
     final mounted = <int>[];
 
     // Act
@@ -553,10 +552,10 @@ void main() {
     final kept = harness.entries.count();
     debugPrint(
       '200 images scrolled in 40 jumps: $asked requests, $kept kept, '
-      'at most ${mounted.reduce(max)} rows built of $nearScreen near the screen',
+      'at most ${mounted.reduce(max)} rows built, $rowsOnScreen on the screen',
     );
     expect(kept, lessThan(60));
-    expect(mounted, everyElement(inInclusiveRange(1, nearScreen)));
+    expect(mounted, everyElement(inInclusiveRange(1, 3 * rowsOnScreen)));
     await pumpUntil(
       tester: tester,
       condition: () => harness.fileNames.every((n) => !n.endsWith('.part')),

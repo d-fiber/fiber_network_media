@@ -1,3 +1,7 @@
+## 1.0.3
+
+* Requires `fiber_network_media` 1.0.4 and `fiber_observable` 2.1.0 or later, their latest versions.
+
 ## 1.0.2
 
 * Requires `fiber_observable` 2.0.0 or later, its latest version, where the read-only view of an observable is `observable()`.

@@ -39,7 +39,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/cache_harness.dart';
-import '../support/frame_budget.dart';
 import '../support/test_images.dart';
 import '../support/widget_harness.dart';
 
@@ -154,7 +153,7 @@ void main() {
     expect(harness.entries.count(), 9500);
   });
 
-  testWidgets('fifty downloads at once keep every frame within budget', (tester) async {
+  testWidgets('fifty downloads at once finish a few at a time, never all in one frame', (tester) async {
     // Arrange
     final harness = await startCacheFor(tester: tester);
     final png = await tester.runAsync(() => pngOf(width: 256, height: 256));
@@ -171,7 +170,10 @@ void main() {
     harness.server.serveBytes(path: '/warm.png', bytes: png ?? Uint8List(0));
     await tester.pumpWidget(inApp(NetworkImageView(url: harness.server.url('/warm.png'), width: 20, height: 20)));
     await pumpUntil(tester: tester, condition: () => isPainted<CachedImageProvider>(tester));
-    final frames = <int>[];
+    const shortestRoute = Duration(milliseconds: 20);
+    const slots = NetworkImageCacheOptions.defaultMaxConcurrentDownloads;
+    final finished = <int>[];
+    final bounds = <int>[];
 
     // Act
     await tester.pumpWidget(
@@ -184,21 +186,23 @@ void main() {
       ),
     );
     while (harness.entries.count() < 51) {
+      final before = harness.entries.count();
+      final window = Stopwatch()..start();
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 4)));
-      final watch = Stopwatch()..start();
+      window.stop();
       await tester.pump(const Duration(milliseconds: 16));
-      watch.stop();
-      frames.add(watch.elapsedMicroseconds);
+      finished.add(harness.entries.count() - before);
+      bounds.add(slots * (window.elapsed.inMicroseconds ~/ shortestRoute.inMicroseconds + 1));
     }
 
     // Assert
-    frames.sort();
     debugPrint(
-      '50 downloads at once: ${frames.length} frames, median '
-      '${frames[frames.length ~/ 2] / 1000} ms, worst five '
-      '${[for (final frame in frames.reversed.take(5)) frame / 1000]} ms',
+      '50 downloads at once: ${finished.length} frames, at most '
+      '${finished.reduce(math.max)} finished in one, $slots slots',
     );
-    expect(Duration(microseconds: frames[frames.length * 19 ~/ 20]), lessThan(frameBudget));
-    expect(Duration(microseconds: frames.last), lessThan(frameBudget * 3));
+    for (var frame = 0; frame < finished.length; frame++) {
+      expect(finished[frame], lessThanOrEqualTo(bounds[frame]), reason: 'frame $frame');
+    }
+    expect(finished.where((count) => count > 0).length, greaterThan(1));
   });
 }

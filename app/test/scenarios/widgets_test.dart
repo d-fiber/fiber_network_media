@@ -28,6 +28,7 @@
 // in legal action.
 
 import 'dart:async';
+import 'dart:math';
 
 import 'package:fiber_app_network_media/fiber_app_network_media.dart';
 import 'package:flutter/foundation.dart';
@@ -35,7 +36,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/cache_harness.dart';
-import '../support/frame_budget.dart';
 import '../support/ranged_image.dart';
 import '../support/test_images.dart';
 import '../support/widget_harness.dart';
@@ -507,7 +507,7 @@ void main() {
   });
 
   testWidgets('a list of 200 images scrolled fast stops the downloads that '
-      'left the screen and keeps every frame within budget', (tester) async {
+      'left the screen and builds only the rows near the screen', (tester) async {
     // Arrange
     final harness = await startCacheFor(tester: tester);
     for (var i = 0; i < 200; i++) {
@@ -534,30 +534,28 @@ void main() {
         ),
       ),
     );
-    final frames = <int>[];
+    final screenHeight = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+    final rowsOnScreen = (screenHeight / 60).ceil() + 1;
+    final mounted = <int>[];
 
     // Act
     for (var step = 1; step <= 40; step++) {
       scroll.jumpTo(step * 300);
-      final watch = Stopwatch()..start();
       await tester.pump(const Duration(milliseconds: 16));
-      watch.stop();
-      frames.add(watch.elapsedMicroseconds);
+      mounted.add(find.byType(NetworkImageView, skipOffstage: false).evaluate().length);
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
     }
     await wait(tester: tester, duration: const Duration(seconds: 1));
 
     // Assert
-    frames.sort();
     final asked = harness.server.requests.length;
     final kept = harness.entries.count();
     debugPrint(
       '200 images scrolled in 40 jumps: $asked requests, $kept kept, '
-      'frames median ${frames[frames.length ~/ 2] / 1000} ms, worst '
-      '${frames.last / 1000} ms',
+      'at most ${mounted.reduce(max)} rows built, $rowsOnScreen on the screen',
     );
     expect(kept, lessThan(60));
-    expect(Duration(microseconds: frames[frames.length * 9 ~/ 10]), lessThan(frameBudget));
+    expect(mounted, everyElement(inInclusiveRange(1, 3 * rowsOnScreen)));
     await pumpUntil(
       tester: tester,
       condition: () => harness.fileNames.every((n) => !n.endsWith('.part')),

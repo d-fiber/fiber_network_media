@@ -10,7 +10,7 @@ environment:
 
 dependencies:
   clock: ^1.1.3
-  fiber_network_media: ^1.0.1
+  fiber_network_media: ^1.0.3
   flutter:
     sdk: flutter
   material_ui: ^1.14.0

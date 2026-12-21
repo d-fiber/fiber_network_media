@@ -1,7 +1,3 @@
-## 1.0.4
-
-* Requires `fiber_network_media` 1.0.6 or later, its latest version.
-
 ## 1.0.3
 
 * Requires `fiber_network_media` 1.0.5 or later, its latest version.

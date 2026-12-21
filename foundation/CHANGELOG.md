@@ -1,7 +1,3 @@
-## 1.0.6
-
-* Requires `fiber_database` 1.2.0 or later, its latest version.
-
 ## 1.0.5
 
 * Requires `fiber_database` 1.1.3 or later, its latest version.

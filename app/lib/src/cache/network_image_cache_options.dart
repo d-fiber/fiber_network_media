@@ -90,6 +90,18 @@ final class NetworkImageCacheOptions {
   /// to the request comes first.
   final String? blurHashHeader;
 
+  /// The most bytes one image may have, `null` for no limit. A download
+  /// whose server announces more, or sends more, stops there and fails
+  /// with the code `tooLarge`, so that a server that never ends its body
+  /// cannot fill the disk.
+  final int? maxImageBytes;
+
+  /// How long one download may take in all, from its request to its last
+  /// byte, before it fails with the code `timeout`, `null` for no limit.
+  /// Unlike [timeout], it also stops a server that sends a byte now and
+  /// then, never staying silent long enough to time out.
+  final Duration? totalTimeout;
+
   /// The options of an app, each one left out set to its default.
   const NetworkImageCacheOptions({
     this.ttl = defaultTtl,
@@ -98,6 +110,8 @@ final class NetworkImageCacheOptions {
     this.timeout = defaultTimeout,
     this.headers = const {},
     this.blurHashHeader,
+    this.maxImageBytes,
+    this.totalTimeout,
   });
 
   /// Throws a `NetworkImageException` of code `invalidOptions` unless
@@ -126,6 +140,18 @@ final class NetworkImageCacheOptions {
       throw NetworkImageException.invalidOptions(
         'timeout is $timeout, so every download would time out: give it a '
         'positive duration, such as Duration(seconds: 30).',
+      );
+    }
+    if (maxImageBytes case final maxImageBytes? when maxImageBytes <= 0) {
+      throw NetworkImageException.invalidOptions(
+        'maxImageBytes is $maxImageBytes, so no image would fit: give it a '
+        'positive number of bytes, such as 50000000 for 50 MB, or null.',
+      );
+    }
+    if (totalTimeout case final totalTimeout? when totalTimeout <= Duration.zero) {
+      throw NetworkImageException.invalidOptions(
+        'totalTimeout is $totalTimeout, so every download would time out: '
+        'give it a positive duration, such as Duration(minutes: 2), or null.',
       );
     }
   }

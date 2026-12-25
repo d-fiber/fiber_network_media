@@ -37,12 +37,12 @@
 /// side, `fiber_services_network_media`, lists, counts and deletes them.
 /// The files live in `MediaFiles` of
 /// `package:fiber_network_media/files.dart`, and
-/// `NetworkMediaChanges` tells the app what the services deleted.
+/// `announceMediaRemoval` tells the app what the services deleted.
 ///
 /// This library is the one of the services. The image cache of the app
 /// imports `package:fiber_network_media/caching.dart`, which
 /// finds, stores and evicts its own media and leaves out what the services
-/// own: `MediaEntries`, `MediaUsage` and `NetworkMediaChanges`.
+/// own: `MediaEntries`, `MediaUsage` and `announceMediaRemoval`.
 ///
 /// ```dart
 /// final entries = await MediaEntries.open();

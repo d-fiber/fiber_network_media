@@ -1,0 +1,3 @@
+tags:
+  performance:
+    skip: "Measures time: run with --run-skipped --tags performance on a quiet machine."

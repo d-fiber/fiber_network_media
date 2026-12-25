@@ -66,6 +66,20 @@ The files of the app side are not encrypted, so keep the images only the user ma
 - [fiber_network_media](https://github.com/d-fiber/fiber_network_media/tree/main/foundation) and its [example](https://github.com/d-fiber/fiber_network_media/blob/main/foundation/example/lib/main.dart): videos saved to watch offline under a budget.
 - The API reference of each package on pub.dev: [app](https://pub.dev/documentation/fiber_app_network_media/latest/), [services](https://pub.dev/documentation/fiber_services_network_media/latest/), [foundation](https://pub.dev/documentation/fiber_network_media/latest/).
 
+## Testing
+
+Each package runs its tests from its own folder:
+
+```sh
+cd app && flutter test
+```
+
+The tests that measure time, frames or memory are tagged `performance` and skipped by default, because a busy machine changes what they measure. Run them on a quiet machine:
+
+```sh
+cd app && flutter test --run-skipped --tags performance
+```
+
 ## License
 
 Copyright (C) 2026 Fiber. All rights reserved. The terms are in [LICENSE](https://github.com/d-fiber/fiber_network_media/blob/main/LICENSE).

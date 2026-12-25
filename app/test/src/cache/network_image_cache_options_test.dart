@@ -184,4 +184,29 @@ void main() {
     // Assert
     expect(NetworkImageCache.isInitialized.value, isFalse);
   });
+
+  test('a most bytes per image of zero is refused', () {
+    // Act
+    void configure() => NetworkImageCache.configure(maxImageBytes: 0);
+
+    // Assert
+    expect(configure, _refused(NetworkImageErrorCode.invalidOptions));
+  });
+
+  test('a total timeout of zero is refused', () {
+    // Act
+    void configure() => NetworkImageCache.configure(totalTimeout: Duration.zero);
+
+    // Assert
+    expect(configure, _refused(NetworkImageErrorCode.invalidOptions));
+  });
+
+  test('no most bytes per image and no total timeout by default', () {
+    // Act
+    const options = NetworkImageCacheOptions();
+
+    // Assert
+    expect(options.maxImageBytes, isNull);
+    expect(options.totalTimeout, isNull);
+  });
 }

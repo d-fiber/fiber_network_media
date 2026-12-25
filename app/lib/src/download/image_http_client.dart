@@ -33,6 +33,7 @@ import 'dart:typed_data';
 import 'package:fiber_app_network_media/src/cache/network_image_cache_options.dart';
 import 'package:fiber_app_network_media/src/download/content_range.dart';
 import 'package:fiber_app_network_media/src/download/image_version.dart';
+import 'package:fiber_app_network_media/src/download/partial_download.dart';
 import 'package:fiber_app_network_media/src/download/retry_delay.dart';
 import 'package:fiber_app_network_media/src/download/server_answer.dart';
 import 'package:fiber_app_network_media/src/download/server_query.dart';
@@ -47,10 +48,13 @@ import 'package:meta/meta.dart';
 /// Redirects are followed, up to [maxRedirects]. Every failure is a
 /// `NetworkImageException`: a status the query does not accept, a 206 to a
 /// query for the whole image, a body shorter than announced, a silence
-/// longer than the timeout of the options, a failed connection.
+/// longer than the timeout of the options, a download longer than its
+/// total timeout, a body larger than the most bytes of the options, a
+/// failed connection.
 ///
 /// A [ResumeQuery] the server cannot honor, because its 206 does not start
-/// where the partial file ends, carries another `ETag`, or is a 416, is
+/// where the partial file ends, stops before the end of the image, carries
+/// another `ETag` or another size, or is a 416, is
 /// sent again as a [WholeImageQuery]. A server that sends the whole image
 /// instead of the rest, because it ignores ranges or the image changed,
 /// starts it again from its first byte.
@@ -66,15 +70,32 @@ final class ImageHttpClient {
   /// The options of the cache.
   final NetworkImageCacheOptions options;
 
-  /// A client sending with [client], under the timeout, the headers and
-  /// the blurhash header of [options].
+  /// A client sending with [client], under the timeouts, the size limit,
+  /// the headers and the blurhash header of [options].
   ImageHttpClient({required this.client, required this.options});
 
   /// Sends [query] and gives the answer of the server, stopping as soon as
-  /// [abort] completes, with the code `cancelled`.
+  /// [abort] completes, with the code `cancelled`, or once the total
+  /// timeout of the options passes, body included, with the code `timeout`.
   Future<ServerAnswer> send({required ServerQuery query, required Future<void> abort}) async {
-    final response = await _send(query: query, abort: abort);
-    return _answerOf(query: query, response: response) ?? send(query: WholeImageQuery(query.url), abort: abort);
+    final deadline = switch (options.totalTimeout) {
+      final limit? => _Deadline(limit),
+      null => null,
+    };
+    try {
+      final answer = await _sendWithin(
+        query: query,
+        abort: deadline == null ? abort : Future.any([abort, deadline.reached]),
+        deadline: deadline,
+      );
+      if (answer is! ImageBody) {
+        deadline?.cancel();
+      }
+      return answer;
+    } on Object {
+      deadline?.cancel();
+      rethrow;
+    }
   }
 
   /// The whole body of [url], for a browser, where an image is read again
@@ -88,7 +109,21 @@ final class ImageHttpClient {
     return builder.takeBytes();
   }
 
-  Future<http.StreamedResponse> _send({required ServerQuery query, required Future<void> abort}) async {
+  Future<ServerAnswer> _sendWithin({
+    required ServerQuery query,
+    required Future<void> abort,
+    required _Deadline? deadline,
+  }) async {
+    final response = await _send(query: query, abort: abort, deadline: deadline);
+    return _answerOf(query: query, response: response, deadline: deadline) ??
+        _sendWithin(query: WholeImageQuery(query.url), abort: abort, deadline: deadline);
+  }
+
+  Future<http.StreamedResponse> _send({
+    required ServerQuery query,
+    required Future<void> abort,
+    required _Deadline? deadline,
+  }) async {
     final url = query.url;
     final stop = Completer<void>();
     unawaited(abort.then((_) => _complete(stop)));
@@ -103,25 +138,27 @@ final class ImageHttpClient {
       _complete(stop);
       throw NetworkImageException.timeout(url: url, after: options.timeout);
     } on Object catch (error, stackTrace) {
-      throw _failure(url: url, error: error, stackTrace: stackTrace);
+      throw _failure(url: url, error: error, stackTrace: stackTrace, deadline: deadline);
     }
   }
 
   /// What [response] means for [query], or `null` when the rest of a
   /// paused download cannot be trusted and the whole image is to be asked
   /// again.
-  ServerAnswer? _answerOf({required ServerQuery query, required http.StreamedResponse response}) {
+  ServerAnswer? _answerOf({
+    required ServerQuery query,
+    required http.StreamedResponse response,
+    required _Deadline? deadline,
+  }) {
     final url = query.url;
     final status = response.statusCode;
-    if (status == 200) return _bodyOf(url: url, response: response, offset: 0);
+    if (status == 200) {
+      return _bodyOf(url: url, response: response, range: null, deadline: deadline);
+    }
     if (query case ResumeQuery(:final partial) when status == 206) {
       final range = ContentRange.parse(response.headers['content-range']);
-      final sentEtag = response.headers['etag'];
-      final keptEtag = partial.version.etag;
-      final isTheRest =
-          range?.start == partial.receivedBytes && (keptEtag == null || sentEtag == null || keptEtag == sentEtag);
-      if (range != null && isTheRest) {
-        return _bodyOf(url: url, response: response, offset: range.start);
+      if (range != null && _isTheRest(range: range, partial: partial, response: response)) {
+        return _bodyOf(url: url, response: response, range: range, deadline: deadline);
       }
     }
     _drop(response);
@@ -142,20 +179,56 @@ final class ImageHttpClient {
     );
   }
 
-  ImageBody _bodyOf({required Uri url, required http.StreamedResponse response, required int offset}) {
+  /// Whether [range] holds every byte after those of [partial], up to the
+  /// end of the same image.
+  static bool _isTheRest({
+    required ContentRange range,
+    required PartialDownload partial,
+    required http.StreamedResponse response,
+  }) {
+    final sentEtag = response.headers['etag'];
+    final keptEtag = partial.version.etag;
+    final keptTotal = partial.totalBytes;
+    final announced = response.contentLength;
+    return range.start == partial.receivedBytes &&
+        range.isToTheEnd &&
+        (keptTotal == null || range.total == null || keptTotal == range.total) &&
+        (announced == null || announced == range.length) &&
+        (keptEtag == null || sentEtag == null || keptEtag == sentEtag);
+  }
+
+  ImageBody _bodyOf({
+    required Uri url,
+    required http.StreamedResponse response,
+    required ContentRange? range,
+    required _Deadline? deadline,
+  }) {
     final headers = response.headers;
+    final offset = range?.start ?? 0;
     final version = ImageVersion(etag: headers['etag'], lastModified: headers['last-modified']);
     final encoding = headers['content-encoding'];
     final isEncoded = encoding != null && encoding.toLowerCase() != 'identity';
     final isRangeAccepted = headers['accept-ranges']?.toLowerCase() == 'bytes' && version.ifRange != null;
+    final totalBytes = range != null
+        ? range.total
+        : encoding == null
+        ? response.contentLength
+        : null;
+    final maxBytes = options.maxImageBytes;
+    if (maxBytes != null && totalBytes != null && totalBytes > maxBytes) {
+      _drop(response);
+      throw NetworkImageException.tooLarge(url: url, maxBytes: maxBytes);
+    }
     return ImageBody(
-      bytes: _streamOf(url: url, response: response),
+      bytes: _streamOf(
+        url: url,
+        response: response,
+        offset: offset,
+        expected: isEncoded ? null : range?.length ?? response.contentLength,
+        deadline: deadline,
+      ),
       offset: offset,
-      totalBytes: offset > 0
-          ? ContentRange.parse(headers['content-range'])?.total
-          : encoding == null
-          ? response.contentLength
-          : null,
+      totalBytes: totalBytes,
       isResumable: !isEncoded && (offset > 0 || isRangeAccepted),
       contentType: headers['content-type'],
       version: version,
@@ -166,11 +239,24 @@ final class ImageHttpClient {
     );
   }
 
-  Stream<List<int>> _streamOf({required Uri url, required http.StreamedResponse response}) async* {
+  /// The chunks of the body of [response], which follows [offset] bytes
+  /// already kept, checked against the [expected] count of bytes, the most
+  /// bytes and the timeouts of the options.
+  Stream<List<int>> _streamOf({
+    required Uri url,
+    required http.StreamedResponse response,
+    required int offset,
+    required int? expected,
+    required _Deadline? deadline,
+  }) async* {
+    final maxBytes = options.maxImageBytes;
     var received = 0;
     try {
       await for (final chunk in response.stream.timeout(options.timeout)) {
         received += chunk.length;
+        if (maxBytes != null && offset + received > maxBytes) {
+          throw NetworkImageException.tooLarge(url: url, maxBytes: maxBytes);
+        }
         yield chunk;
       }
     } on TimeoutException {
@@ -178,28 +264,61 @@ final class ImageHttpClient {
     } on NetworkImageException {
       rethrow;
     } on Object catch (error, stackTrace) {
-      throw _failure(url: url, error: error, stackTrace: stackTrace);
+      throw _failure(url: url, error: error, stackTrace: stackTrace, deadline: deadline);
+    } finally {
+      deadline?.cancel();
     }
-    final announced = response.contentLength;
-    if (announced != null && received < announced) {
+    if (expected != null && received != expected) {
       throw NetworkImageException.incompleteResponse(
         url: url,
-        problem: 'it announced $announced bytes and sent $received',
+        problem: 'it announced $expected bytes and sent $received',
       );
     }
   }
 
   static void _drop(http.StreamedResponse response) => unawaited(response.stream.listen(null).cancel());
 
-  static NetworkImageException _failure({required Uri url, required Object error, required StackTrace stackTrace}) =>
-      switch (error) {
-        http.RequestAbortedException() => NetworkImageException.cancelled(url),
-        _ => NetworkImageException.network(url: url, cause: error, causeStackTrace: stackTrace),
-      };
+  static NetworkImageException _failure({
+    required Uri url,
+    required Object error,
+    required StackTrace stackTrace,
+    required _Deadline? deadline,
+  }) => switch (error) {
+    http.RequestAbortedException() when deadline != null && deadline.isReached => NetworkImageException.timeout(
+      url: url,
+      after: deadline.limit,
+    ),
+    http.RequestAbortedException() => NetworkImageException.cancelled(url),
+    _ => NetworkImageException.network(url: url, cause: error, causeStackTrace: stackTrace),
+  };
 
   static void _complete(Completer<void> completer) {
     if (!completer.isCompleted) {
       completer.complete();
+    }
+  }
+}
+
+/// The end of the total timeout of one download: it aborts the request
+/// once [limit] passed, unless the body ended first.
+final class _Deadline {
+  final Duration limit;
+  final Completer<void> _reached = Completer<void>();
+  late final Timer _timer;
+
+  _Deadline(this.limit) {
+    _timer = Timer(limit, _reach);
+  }
+
+  Future<void> get reached => _reached.future;
+
+  bool get isReached => _reached.isCompleted;
+
+  void cancel() => _timer.cancel();
+
+  void _reach() {
+    if (!_reached.isCompleted) {
+      _reached.complete();
     }
   }
 }

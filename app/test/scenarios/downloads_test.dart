@@ -38,6 +38,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/cache_harness.dart';
 import '../support/eventually.dart';
 import '../support/ranged_image.dart';
+import '../support/test_images.dart';
 
 Matcher _failsWith(NetworkImageErrorCode code) =>
     throwsA(isA<NetworkImageException>().having((error) => error.code, 'code', code));
@@ -460,5 +461,74 @@ void main() {
 
     // Assert
     expect([for (final url in urls) harness.cache.peek(url)], everyElement(isNull));
+  });
+
+  test('a blurhash header out of range is not kept: the image gets one computed', () async {
+    // Arrange
+    final harness = await CacheHarness.start(options: const NetworkImageCacheOptions(blurHashHeader: 'x-blurhash'));
+    harness.server.serveBytes(
+      path: '/a.png',
+      bytes: await pngOf(width: 8, height: 8),
+      headers: const {'x-blurhash': '00~~~~'},
+    );
+
+    // Act
+    final image = await harness.cache.image(url: harness.server.url('/a.png'));
+
+    // Assert
+    expect(image.blurHash, isNot(const BlurHash('00~~~~')));
+    expect(image.blurHash?.toPixels(), isNotNull);
+  });
+
+  test('an image whose URL path is not valid UTF-8 and whose type is unknown is kept', () async {
+    // Arrange
+    final harness = await CacheHarness.start();
+    final png = await pngOf(width: 4, height: 4);
+    harness.server.route(
+      path: '/%FF.png',
+      route: (request) async {
+        request.response
+          ..headers.contentType = ContentType.binary
+          ..contentLength = png.length
+          ..add(png);
+        await request.response.close();
+      },
+    );
+
+    // Act
+    final image = await harness.cache.image(url: Uri.parse('${harness.server.url('/')}%FF.png'));
+
+    // Assert
+    expect(image.width, 4);
+    expect(harness.fileNames.single, endsWith('.png'));
+  });
+
+  test('an image larger than the most bytes fails with the code tooLarge and leaves nothing', () async {
+    // Arrange
+    final harness = await CacheHarness.start(options: const NetworkImageCacheOptions(maxImageBytes: 50000));
+    harness.server.route(
+      path: '/endless.png',
+      route: (request) async {
+        request.response
+          ..headers.contentType = ContentType('image', 'png')
+          ..headers.set('accept-ranges', 'bytes')
+          ..headers.set('etag', '"v1"');
+        for (var index = 0; index < 1000; index++) {
+          request.response.add(patternOf(4096));
+          await request.response.flush();
+        }
+        await request.response.close();
+      },
+    );
+
+    // Act
+    final loading = harness.cache.image(url: harness.server.url('/endless.png'));
+
+    // Assert
+    await expectLater(
+      loading,
+      throwsA(isA<NetworkImageException>().having((error) => error.code, 'code', NetworkImageErrorCode.tooLarge)),
+    );
+    await eventually(condition: () => harness.fileNames.isEmpty);
   });
 }

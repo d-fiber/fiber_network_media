@@ -27,6 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:fiber_network_media/src/kind/url_extension.dart';
+
 /// What a cached medium is: an image, a video, a sound, a document, or
 /// anything else.
 ///
@@ -82,10 +84,7 @@ enum MediaKind {
   /// The kind the extension of the path of [url] tells, [other] when it
   /// has none or an unknown one.
   static MediaKind ofUrl(Uri url) {
-    final last = url.pathSegments.isEmpty ? '' : url.pathSegments.last;
-    final dot = last.lastIndexOf('.');
-    final extension = dot < 0 ? '' : last.substring(dot + 1).toLowerCase();
-    return _kindOfExtension[extension] ?? other;
+    return _kindOfExtension[extensionOfUrl(url)] ?? other;
   }
 
   /// The kind of a medium the server sent as [mimeType] from [url]: the

@@ -53,11 +53,11 @@ typedef MediaInUse = bool Function(MediaKey key);
 /// expiry cover every kind of the table, for an app that wants one budget
 /// for all its media.
 ///
-/// Each batch reads and deletes at most [batchSize] entries, one statement
-/// each, then deletes their files all at once, so the caller never waits
-/// long in a row, and the entry always goes before its file, so that no
-/// entry ever points to a file already deleted. A medium in use is never
-/// deleted.
+/// Each batch deletes at most [batchSize] entries, one statement each,
+/// then deletes their files all at once, so the caller never waits long in
+/// a row, and the entry always goes before its file, so that no entry ever
+/// points to a file already deleted. A medium in use is never deleted: a
+/// batch reads past the media in use it skips.
 ///
 /// ```dart
 /// final eviction = MediaEviction(
@@ -71,7 +71,7 @@ typedef MediaInUse = bool Function(MediaKey key);
 /// await eviction.keepUnder(maxBytes: 1 << 30);
 /// ```
 final class MediaEviction {
-  /// The entries read and deleted in one statement.
+  /// The entries deleted in one statement.
   static const int batchSize = 500;
 
   /// The entries of the media.
@@ -98,15 +98,26 @@ final class MediaEviction {
   void stop() => _isStopped = true;
 
   /// Deletes the expired media and their files, the oldest expiry first,
-  /// batch after batch until none is left.
+  /// batch after batch until none is left but those in use.
+  ///
+  /// The media in use stay, and the next batch reads past them, so that a
+  /// list of shown media longer than a batch never hides the expired media
+  /// after it.
   Future<void> purgeExpired() async {
+    var kept = 0;
     while (!_isStopped) {
-      final expired = entries
-          .expired(now: clock.now(), limit: batchSize, kind: kind)
-          .where((entry) => !isInUse(entry.id))
-          .toList();
-      if (expired.isEmpty) return;
-      await forget(expired);
+      final limit = kept + batchSize;
+      final batch = entries.expired(now: clock.now(), limit: limit, kind: kind);
+      final expired = [
+        for (final entry in batch)
+          if (!isInUse(entry.id)) entry,
+      ];
+      kept = batch.length - expired.length;
+      if (expired.isNotEmpty) {
+        await forget(expired);
+      } else if (batch.length < limit) {
+        return;
+      }
     }
   }
 
@@ -132,18 +143,31 @@ final class MediaEviction {
   /// recently first.
   ///
   /// The medium [spared], such as the one just given to its caller, stays
-  /// even when it alone is larger than the budget.
+  /// even when it alone is larger than the budget, and so do the media in
+  /// use: the next batch reads past them, so that a list of shown media
+  /// longer than a batch never stops the eviction of the media after it.
   Future<void> keepUnder({required int maxBytes, MediaKey? spared}) async {
     var total = entries.totalBytes(kind: kind);
+    var kept = 0;
     while (!_isStopped && total > maxBytes) {
+      final limit = kept + batchSize;
+      final batch = entries.leastRecentlyUsed(limit: limit, kind: kind);
       final evicted = <MediaEntry>[];
-      for (final entry in _evictable(spared)) {
+      kept = 0;
+      for (final entry in batch) {
         if (total <= maxBytes) break;
-        evicted.add(entry);
-        total -= entry.byteSize;
+        if (entry.id == spared || isInUse(entry.id)) {
+          kept++;
+        } else {
+          evicted.add(entry);
+          total -= entry.byteSize;
+        }
       }
-      if (evicted.isEmpty) return;
-      await forget(evicted);
+      if (evicted.isNotEmpty) {
+        await forget(evicted);
+      } else if (batch.length < limit) {
+        return;
+      }
     }
   }
 
@@ -152,10 +176,6 @@ final class MediaEviction {
     entries.delete([for (final entry in forgotten) entry.id]);
     await files.delete([for (final entry in forgotten) entry.fileName]);
   }
-
-  Iterable<MediaEntry> _evictable(MediaKey? spared) => entries
-      .leastRecentlyUsed(limit: batchSize, kind: kind)
-      .where((entry) => entry.id != spared && !isInUse(entry.id));
 
   /// The names of [batch] that no entry holds and whose medium is not in
   /// use now.

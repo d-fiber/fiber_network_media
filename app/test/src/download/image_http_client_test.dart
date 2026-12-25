@@ -34,8 +34,10 @@ import 'dart:typed_data';
 import 'package:fiber_app_network_media/fiber_app_network_media.dart';
 import 'package:fiber_app_network_media/src/download/image_http_client.dart';
 import 'package:fiber_app_network_media/src/download/image_version.dart';
+import 'package:fiber_app_network_media/src/download/partial_download.dart';
 import 'package:fiber_app_network_media/src/download/server_answer.dart';
 import 'package:fiber_app_network_media/src/download/server_query.dart';
+import 'package:fiber_network_media/caching.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
@@ -322,5 +324,183 @@ void main() {
 
     // Assert
     await expectLater(fetching, _failsWith(NetworkImageErrorCode.network));
+  });
+
+  group('a resume', () {
+    PartialDownload partialOf({required int receivedBytes, int? totalBytes = 1000}) => PartialDownload(
+      fileName: const MediaFileName('k.png'),
+      receivedBytes: receivedBytes,
+      totalBytes: totalBytes,
+      version: const ImageVersion(etag: '"v1"'),
+      contentType: 'image/png',
+      blurHash: null,
+    );
+
+    /// Answers a range with a 206 of [contentRange] and [length] bytes, and
+    /// the whole media with a 200 of 1000 bytes.
+    void serveRange({required String contentRange, required int length}) => server.route(
+      path: '/k.png',
+      route: (request) async {
+        final response = request.response..headers.set('etag', '"v1"');
+        if (request.headers.value('range') == null) {
+          response.contentLength = 1000;
+          response.add(Uint8List(1000));
+        } else {
+          response
+            ..statusCode = 206
+            ..headers.set('content-range', contentRange)
+            ..contentLength = length;
+          response.add(Uint8List(length));
+        }
+        await response.close();
+      },
+    );
+
+    Future<ServerAnswer> resume(PartialDownload partial) => downloader.send(
+      query: ResumeQuery(url: server.url('/k.png'), partial: partial),
+      abort: Completer<void>().future,
+    );
+
+    test('takes a 206 that holds the rest up to the last byte', () async {
+      // Arrange
+      serveRange(contentRange: 'bytes 100-999/1000', length: 900);
+
+      // Act
+      final answer = await resume(partialOf(receivedBytes: 100));
+
+      // Assert
+      expect(answer, isA<ImageBody>().having((body) => body.offset, 'offset', 100));
+      expect(await _bodyOf(answer), hasLength(900));
+    });
+
+    test('asks the whole media again when the 206 stops before the last byte', () async {
+      // Arrange
+      serveRange(contentRange: 'bytes 100-199/1000', length: 100);
+
+      // Act
+      final answer = await resume(partialOf(receivedBytes: 100));
+
+      // Assert
+      expect(answer, isA<ImageBody>().having((body) => body.offset, 'offset', 0));
+      expect(await _bodyOf(answer), hasLength(1000));
+      expect(server.requests.map((request) => request.headers['range']), ['bytes=100-', null]);
+    });
+
+    test('asks the whole media again when the 206 ends before it starts', () async {
+      // Arrange
+      serveRange(contentRange: 'bytes 100-50/1000', length: 900);
+
+      // Act
+      final answer = await resume(partialOf(receivedBytes: 100));
+
+      // Assert
+      expect(answer, isA<ImageBody>().having((body) => body.offset, 'offset', 0));
+    });
+
+    test('asks the whole media again when the size of the media changed', () async {
+      // Arrange
+      serveRange(contentRange: 'bytes 100-1999/2000', length: 1900);
+
+      // Act
+      final answer = await resume(partialOf(receivedBytes: 100));
+
+      // Assert
+      expect(answer, isA<ImageBody>().having((body) => body.offset, 'offset', 0));
+    });
+
+    test('asks the whole media again when the Content-Length is not the length of the range', () async {
+      // Arrange
+      serveRange(contentRange: 'bytes 100-999/1000', length: 100);
+
+      // Act
+      final answer = await resume(partialOf(receivedBytes: 100));
+
+      // Assert
+      expect(answer, isA<ImageBody>().having((body) => body.offset, 'offset', 0));
+    });
+  });
+
+  group('a limit of the options', () {
+    ImageHttpClient downloaderWith(NetworkImageCacheOptions options) =>
+        ImageHttpClient(client: client, options: options);
+
+    Future<ServerAnswer> fetchWith({required ImageHttpClient limited, required String path}) =>
+        limited.send(query: WholeImageQuery(server.url(path)), abort: Completer<void>().future);
+
+    test('refuses a media announced larger than the most bytes, before its body', () async {
+      // Arrange
+      server.serveBytes(path: '/big.png', bytes: Uint8List(2000));
+      final limited = downloaderWith(const NetworkImageCacheOptions(maxImageBytes: 1000));
+
+      // Act
+      final fetching = fetchWith(limited: limited, path: '/big.png');
+
+      // Assert
+      await expectLater(fetching, _failsWith(NetworkImageErrorCode.tooLarge));
+    });
+
+    test('stops a body of no announced size once it passes the most bytes', () async {
+      // Arrange
+      var sent = 0;
+      server.route(
+        path: '/endless.png',
+        route: (request) async {
+          request.response.headers.contentType = ContentType('image', 'png');
+          while (sent < 1 << 22) {
+            request.response.add(Uint8List(4096));
+            sent += 4096;
+            await request.response.flush();
+          }
+          await request.response.close();
+        },
+      );
+      final limited = downloaderWith(const NetworkImageCacheOptions(maxImageBytes: 10000));
+      final answer = await fetchWith(limited: limited, path: '/endless.png');
+
+      // Act
+      final body = _bodyOf(answer);
+
+      // Assert
+      await expectLater(body, _failsWith(NetworkImageErrorCode.tooLarge));
+      expect(sent, lessThan(1 << 22));
+    });
+
+    test('stops a body that trickles past the total timeout', () async {
+      // Arrange
+      server.route(
+        path: '/trickle.png',
+        route: (request) async {
+          request.response.contentLength = 1000;
+          for (var index = 0; index < 1000; index++) {
+            request.response.add([0]);
+            await request.response.flush();
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+          }
+          await request.response.close();
+        },
+      );
+      final limited = downloaderWith(
+        const NetworkImageCacheOptions(timeout: Duration(seconds: 5), totalTimeout: Duration(milliseconds: 300)),
+      );
+      final answer = await fetchWith(limited: limited, path: '/trickle.png');
+
+      // Act
+      final body = _bodyOf(answer);
+
+      // Assert
+      await expectLater(body, _failsWith(NetworkImageErrorCode.timeout));
+    });
+
+    test('lets a fast download end within the total timeout', () async {
+      // Arrange
+      server.serveBytes(path: '/fast.png', bytes: Uint8List(100));
+      final limited = downloaderWith(const NetworkImageCacheOptions(totalTimeout: Duration(seconds: 5)));
+
+      // Act
+      final answer = await fetchWith(limited: limited, path: '/fast.png');
+
+      // Assert
+      expect(await _bodyOf(answer), hasLength(100));
+    });
   });
 }

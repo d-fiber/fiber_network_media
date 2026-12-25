@@ -27,6 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+@Tags(['performance'])
+library;
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;

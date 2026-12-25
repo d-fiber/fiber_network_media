@@ -177,4 +177,23 @@ void main() {
     expect(tester.getSize(find.byType(NetworkImageView)), const Size(128, 96));
     await pumpUntil(tester: tester, condition: () => isPainted<CachedImageProvider>(tester));
   });
+
+  testWidgets('a blurhash out of range draws an empty placeholder, without an error', (tester) async {
+    // Arrange
+    final view = NetworkImageView(
+      url: Uri.parse('http://127.0.0.1:9/never.png'),
+      isStartedAutomatically: false,
+      width: 40,
+      height: 40,
+      blurHash: const BlurHash('00~~~~'),
+    );
+
+    // Act
+    await tester.pumpWidget(inApp(view));
+    await tester.pump();
+
+    // Assert
+    expect(tester.takeException(), isNull);
+    expect(imagesOf<BlurHashImage>(), findsNothing);
+  });
 }

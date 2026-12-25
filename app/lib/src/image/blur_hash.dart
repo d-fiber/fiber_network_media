@@ -32,6 +32,12 @@ import 'package:fiber_app_network_media/src/image/blur_hash_decoder.dart';
 import 'package:fiber_app_network_media/src/image/blur_hash_encoder.dart';
 import 'package:fiber_app_network_media/src/image/rgba_pixels.dart';
 
+/// The largest average color: 8 bits of red, green and blue.
+const int _maxAverage = 0xFFFFFF;
+
+/// The count of values of a component: 19 levels of red, green and blue.
+const int _componentLevels = 19 * 19 * 19;
+
 /// A blurhash: a few dozen characters that describe the colors of a
 /// picture, drawn as a soft gradient while the picture itself loads.
 ///
@@ -62,15 +68,24 @@ extension type const BlurHash(String value) implements Object {
   factory BlurHash.of(RgbaPixels pixels) => BlurHash(encodeBlurHash(pixels));
 
   /// Whether this hash can be drawn: its length matches the count of
-  /// components its first character announces, and every character is a
-  /// digit of base 83.
+  /// components its first character announces, every character is a digit
+  /// of base 83, and every component is in its range: the average color
+  /// fits in 24 bits, and each other component in 19 levels of each color.
+  ///
+  /// A hash a server sends is checked the same way, so that one out of
+  /// range, such as `00~~~~`, is never kept nor drawn.
   bool get isValid {
     if (value.length < 6) return false;
     final sizeFlag = decodeBase83(value[0]);
     if (sizeFlag == null || !isBase83(value)) return false;
     final across = sizeFlag % 9 + 1;
     final down = sizeFlag ~/ 9 + 1;
-    return value.length == 4 + 2 * across * down;
+    if (value.length != 4 + 2 * across * down) return false;
+    if ((decodeBase83(value.substring(2, 6)) ?? _maxAverage + 1) > _maxAverage) return false;
+    for (var start = 6; start < value.length; start += 2) {
+      if ((decodeBase83(value.substring(start, start + 2)) ?? _componentLevels) >= _componentLevels) return false;
+    }
+    return true;
   }
 
   /// The gradient of this hash, [decodedSide] pixels on each side, opaque,

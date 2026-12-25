@@ -1,3 +1,9 @@
+## 2.0.0
+
+* **Breaking:** `MediaCache` and `NetworkMediaChanges` are top-level functions now: `openMediaCache()`, `openMediaCacheInMemory()`, `mediaRemovals` and `announceMediaRemoval()`.
+* `MediaFileName.of` and `MediaKind.ofUrl` read the extension of a URL whose path is not valid UTF-8, such as `/%FF.png`, instead of throwing a `FormatException`.
+* `MediaEviction.keepUnder` and `MediaEviction.purgeExpired` read past the media in use, so that more than 500 media in use no longer stop the budget and the expiry.
+
 ## 1.0.6
 
 * Requires `fiber_database` 1.2.1 or later, its latest version.

@@ -155,6 +155,15 @@ final class NetworkImageException implements Exception {
         url: url,
       );
 
+  /// The exception of an image at [url] larger than [maxBytes] bytes.
+  @internal
+  NetworkImageException.tooLarge({required Uri url, required int maxBytes})
+    : this._(
+        code: NetworkImageErrorCode.tooLarge,
+        message: 'The image at $url is larger than the $maxBytes bytes allowed.',
+        url: url,
+      );
+
   /// The exception of a connection to [url] that failed with [cause],
   /// thrown at [causeStackTrace].
   @internal

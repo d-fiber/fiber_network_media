@@ -27,6 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -396,5 +397,62 @@ void main() {
 
     // Assert
     await eventually(condition: () => download.partNames.isEmpty);
+  });
+
+  test('a resume answered with a 206 that stops before the end downloads the whole image again', () async {
+    // Arrange
+    final harness = await CacheHarness.start();
+    final bytes = patternOf(64 * 1024);
+    var isFirst = true;
+    harness.server.route(
+      path: '/short.png',
+      route: (request) async {
+        final response = request.response
+          ..headers.set('etag', '"v1"')
+          ..headers.set('accept-ranges', 'bytes')
+          ..headers.contentType = ContentType('image', 'png');
+        final range = request.headers.value('range');
+        if (range != null) {
+          final start = int.parse(range.substring('bytes='.length, range.length - 1));
+          response
+            ..statusCode = 206
+            ..headers.set('content-range', 'bytes $start-${start + 9}/${bytes.length}')
+            ..contentLength = 10
+            ..add(bytes.sublist(start, start + 10));
+          await response.close();
+          return;
+        }
+        response.contentLength = bytes.length;
+        final isStalled = isFirst;
+        isFirst = false;
+        for (var at = 0; at < bytes.length && (!isStalled || at < bytes.length ~/ 2); at += 1024) {
+          await Future<void>.delayed(const Duration(milliseconds: 4));
+          response.add(bytes.sublist(at, at + 1024));
+          await response.flush();
+        }
+        if (isStalled) {
+          await Completer<void>().future;
+        }
+        await response.close();
+      },
+    );
+    final controller = ImageDownloadController(url: harness.server.url('/short.png'));
+    addTearDown(controller.dispose);
+    controller.start();
+    await eventually(condition: () => (controller.progress?.receivedBytes ?? 0) >= bytes.length ~/ 4);
+    controller.pause();
+
+    // Act
+    controller.resume();
+    await eventually(
+      condition: () => controller.value is ImageDownloadCompleted || controller.value is ImageDownloadFailed,
+    );
+
+    // Assert
+    final state = controller.value;
+    expect(state, isA<ImageDownloadCompleted>());
+    final image = (state as ImageDownloadCompleted).image;
+    expect(image.byteSize, bytes.length);
+    expect(File((image.location as LocalImageFile).path).readAsBytesSync(), bytes);
   });
 }

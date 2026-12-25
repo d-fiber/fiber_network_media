@@ -27,6 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'dart:math';
+
 import 'dart:typed_data';
 
 import 'package:fiber_app_network_media/fiber_app_network_media.dart';
@@ -199,5 +201,57 @@ void main() {
     expect(text, 'HV6n');
     expect(decodeBase83(text), value);
     expect(decodeBase83('"'), isNull);
+  });
+
+  test('a hash whose average color is out of range is invalid and draws nothing', () {
+    // Arrange
+    const hashes = [BlurHash('00~~~~'), BlurHash('0~~~~~')];
+
+    // Act
+    final pixels = [for (final hash in hashes) hash.toPixels()];
+
+    // Assert
+    expect(hashes.map((hash) => hash.isValid), everyElement(isFalse));
+    expect(pixels, everyElement(isNull));
+  });
+
+  test('a hash whose other component is out of range is invalid', () {
+    // Arrange
+    final valid = BlurHash.of(_pixelsOf(width: 8, height: 8, color: (x, y) => [x * 30, y * 30, 90]));
+    final outOfRange = BlurHash('${valid.value.substring(0, 6)}~~${valid.value.substring(8)}');
+
+    // Act
+    final isValid = outOfRange.isValid;
+
+    // Assert
+    expect(valid.isValid, isTrue);
+    expect(isValid, isFalse);
+  });
+
+  test('every hash the encoder writes is valid and draws', () {
+    // Arrange
+    final random = Random(162);
+    final hashes = <BlurHash>[];
+
+    // Act
+    for (var round = 0; round < 200; round++) {
+      final width = random.nextInt(12) + 1;
+      final height = random.nextInt(12) + 1;
+      hashes.add(
+        BlurHash.of(
+          _pixelsOf(
+            width: width,
+            height: height,
+            color: (x, y) => [random.nextInt(256), random.nextInt(256), random.nextInt(256)],
+          ),
+        ),
+      );
+    }
+
+    // Assert
+    for (final hash in hashes) {
+      expect(hash.isValid, isTrue, reason: hash.value);
+      expect(hash.toPixels(), isNotNull, reason: hash.value);
+    }
   });
 }

@@ -29,6 +29,7 @@
 
 import 'package:fiber_network_media/src/entry/media_key.dart';
 import 'package:fiber_network_media/src/kind/media_kind.dart';
+import 'package:fiber_network_media/src/kind/url_extension.dart';
 
 /// The extensions a MIME type gives the file of a medium, so that a file
 /// of the cache folder opened by hand, as when a developer looks into it,
@@ -113,8 +114,6 @@ extension type const MediaFileName(String value) implements Object {
 }
 
 String? _extensionOfPath(Uri url) {
-  final last = url.pathSegments.isEmpty ? '' : url.pathSegments.last;
-  final dot = last.lastIndexOf('.');
-  final extension = dot < 0 ? '' : last.substring(dot + 1).toLowerCase();
+  final extension = extensionOfUrl(url);
   return _extensionPattern.hasMatch(extension) ? extension : null;
 }

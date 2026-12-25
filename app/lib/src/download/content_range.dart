@@ -31,12 +31,16 @@ import 'package:flutter/foundation.dart';
 
 final RegExp _byteRange = RegExp(r'^bytes (\d+)-(\d+)/(\d+|\*)$');
 
-/// The `Content-Range` of a 206: where the bytes sent start, and the size
-/// of the whole image.
+/// The `Content-Range` of a 206: the first and the last byte sent, and the
+/// size of the whole image.
+///
+/// A range whose last byte comes before its first, or past the end of the
+/// image, is no range.
 ///
 /// ```dart
-/// ContentRange.parse('bytes 400-999/1000'); // start 400, total 1000
-/// ContentRange.parse('bytes 400-999/*'); // start 400, total null
+/// ContentRange.parse('bytes 400-999/1000'); // start 400, end 999, total 1000
+/// ContentRange.parse('bytes 400-999/*'); // start 400, end 999, total null
+/// ContentRange.parse('bytes 400-100/1000'); // null
 /// ```
 @immutable
 @internal
@@ -44,18 +48,34 @@ final class ContentRange {
   /// The position of the first byte sent.
   final int start;
 
+  /// The position of the last byte sent.
+  final int end;
+
   /// The size of the whole image, in bytes, `null` when the server wrote
   /// `*`.
   final int? total;
 
-  /// The range of the bytes from [start], out of [total].
-  const ContentRange({required this.start, required this.total});
+  /// The range of the bytes from [start] to [end] included, out of [total].
+  const ContentRange({required this.start, required this.end, required this.total});
+
+  /// The count of bytes sent.
+  int get length => end - start + 1;
+
+  /// Whether the range ends with the last byte of the image, or the size of
+  /// the image is not known.
+  bool get isToTheEnd => switch (total) {
+    final total? => end + 1 == total,
+    null => true,
+  };
 
   /// The range [header] holds, `null` when it holds none the cache reads.
   static ContentRange? parse(String? header) {
     final match = _byteRange.firstMatch(header ?? '');
     final start = int.tryParse(match?.group(1) ?? '');
-    if (start == null) return null;
-    return ContentRange(start: start, total: int.tryParse(match?.group(3) ?? ''));
+    final end = int.tryParse(match?.group(2) ?? '');
+    if (start == null || end == null || end < start) return null;
+    final total = int.tryParse(match?.group(3) ?? '');
+    if (total != null && end >= total) return null;
+    return ContentRange(start: start, end: end, total: total);
   }
 }

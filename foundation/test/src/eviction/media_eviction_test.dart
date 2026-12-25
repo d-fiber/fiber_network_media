@@ -168,4 +168,59 @@ void main() {
     expect(eviction.isStopped, isTrue);
     expect(entries.count(), 1);
   });
+
+  group('past a first batch of media in use', () {
+    test('the budget evicts the media after them', () async {
+      // Arrange
+      final stored = [
+        for (var index = 0; index <= MediaEviction.batchSize; index++)
+          entryOf(
+            path: 'p$index.png',
+            usedAfter: Duration(seconds: index),
+          ),
+      ];
+      entries.saveAll(stored);
+      inUse.addAll([for (final entry in stored.take(MediaEviction.batchSize)) entry.id]);
+
+      // Act
+      await evictionOf().keepUnder(maxBytes: MediaEviction.batchSize);
+
+      // Assert
+      expect(entries.totalBytes(), MediaEviction.batchSize);
+      expect(entries.find(stored.last.id), isNull);
+    });
+
+    test('the purge deletes the expired media after them', () async {
+      // Arrange
+      final stored = [
+        for (var index = 0; index <= MediaEviction.batchSize; index++)
+          entryOf(
+            path: 'e$index.png',
+            expiresAfter: Duration(seconds: index),
+          ),
+      ];
+      entries.saveAll(stored);
+      inUse.addAll([for (final entry in stored.take(MediaEviction.batchSize)) entry.id]);
+
+      // Act
+      await withClock(Clock.fixed(start.add(const Duration(days: 1))), evictionOf().purgeExpired);
+
+      // Assert
+      expect(entries.find(stored.last.id), isNull);
+      expect(entries.count(), MediaEviction.batchSize);
+    });
+
+    test('the budget ends when every medium is in use', () async {
+      // Arrange
+      final stored = [for (var index = 0; index < 3; index++) entryOf(path: 'h$index.png', byteSize: 10)];
+      entries.saveAll(stored);
+      inUse.addAll([for (final entry in stored) entry.id]);
+
+      // Act
+      await evictionOf().keepUnder(maxBytes: 0).timeout(const Duration(seconds: 5));
+
+      // Assert
+      expect(entries.count(), 3);
+    });
+  });
 }

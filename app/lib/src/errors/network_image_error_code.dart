@@ -72,8 +72,13 @@ enum NetworkImageErrorCode {
   /// connection first, so that case gives [network].
   incompleteResponse,
 
-  /// The server sent no byte for longer than the timeout of the options.
+  /// The server sent no byte for longer than the timeout of the options,
+  /// or the download took longer than their total timeout.
   timeout,
+
+  /// The image is larger than the most bytes of the options: the server
+  /// announced more, or sent more.
+  tooLarge,
 
   /// The connection failed: no network, a name that does not resolve, a
   /// refused connection, a broken TLS handshake, too many redirects, or a
@@ -84,7 +89,8 @@ enum NetworkImageErrorCode {
   undecodable,
 
   /// A blurhash to draw is not one: its length does not match the count of
-  /// components it announces, or a character is not a digit of base 83.
+  /// components it announces, a character is not a digit of base 83, or a
+  /// component is out of its range.
   invalidBlurHash,
 
   /// The file could not be written or read in the cache folder: a full

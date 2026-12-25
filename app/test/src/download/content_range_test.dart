@@ -56,4 +56,30 @@ void main() {
     // Assert
     expect(ranges, everyElement(isNull));
   });
+
+  test('a range gives its end and the count of bytes it holds', () {
+    // Act
+    final range = ContentRange.parse('bytes 400-999/1000');
+
+    // Assert
+    expect(range?.end, 999);
+    expect(range?.length, 600);
+    expect(range?.isToTheEnd, isTrue);
+  });
+
+  test('a range that stops before the end of the media is not to the end', () {
+    // Act
+    final range = ContentRange.parse('bytes 100-199/1000');
+
+    // Assert
+    expect(range?.isToTheEnd, isFalse);
+  });
+
+  test('a range that ends before it starts, or past the end of the media, gives nothing', () {
+    // Act
+    final ranges = [ContentRange.parse('bytes 100-50/1000'), ContentRange.parse('bytes 100-1000/1000')];
+
+    // Assert
+    expect(ranges, everyElement(isNull));
+  });
 }

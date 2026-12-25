@@ -63,9 +63,6 @@ import 'package:flutter/painting.dart';
 /// image scrolled away.
 @immutable
 final class CachedImageProvider extends ImageProvider<CachedImageProvider> with Parity {
-  // ignore: cancel_subscriptions
-  static StreamSubscription<MediaRemoval>? _removals;
-
   /// The URL of the image.
   final Uri url;
 
@@ -101,10 +98,14 @@ final class CachedImageProvider extends ImageProvider<CachedImageProvider> with 
     }
   }
 
-  /// Starts dropping the decoded images the services delete, once, with
-  /// the first image decoded: before it, the image cache of Flutter holds
-  /// none of them.
-  static void _followRemovals() => _removals ??= MediaCache.removals.listen(_forget);
+  /// Starts dropping the decoded images the services delete, with the
+  /// first image decoded by the running cache: before it, the image cache
+  /// of Flutter holds none of them.
+  static void _followRemovals() {
+    if (NetworkImageCache.isInitialized.value) {
+      NetworkImageCache.instance.followRemovals(_forget);
+    }
+  }
 
   static void _forget(MediaRemoval removal) {
     final decoded = PaintingBinding.instance.imageCache;

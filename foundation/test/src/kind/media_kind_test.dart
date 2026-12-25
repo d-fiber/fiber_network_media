@@ -93,4 +93,15 @@ void main() {
     expect(byType, MediaKind.audio);
     expect(byUrl, MediaKind.video);
   });
+
+  test('the kind of a URL whose path is not valid UTF-8 is read from its extension', () {
+    // Arrange
+    final hostileUrl = Uri.parse('https://example.com/photo%C3.jpg');
+
+    // Act
+    final kind = MediaKind.of(mimeType: null, url: hostileUrl);
+
+    // Assert
+    expect(kind, MediaKind.image);
+  });
 }

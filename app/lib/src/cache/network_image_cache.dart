@@ -97,6 +97,7 @@ final class NetworkImageCache {
   late final CacheOpening _opening;
   final RunningDownloads _downloads = RunningDownloads();
   final ReferenceCounts<MediaKey> _holds = ReferenceCounts<MediaKey>();
+  StreamSubscription<MediaRemoval>? _removals;
 
   /// Whether the cache is started: `true` once [initialize] ran, `false`
   /// again from [dispose].
@@ -168,6 +169,8 @@ final class NetworkImageCache {
     Duration timeout = NetworkImageCacheOptions.defaultTimeout,
     Map<String, String> headers = const {},
     String? blurHashHeader,
+    int? maxImageBytes,
+    Duration? totalTimeout,
   }) {
     if (_instance != null) {
       throw const NetworkImageException.alreadyInitialized();
@@ -179,6 +182,8 @@ final class NetworkImageCache {
       timeout: timeout,
       headers: Map.unmodifiable(headers),
       blurHashHeader: blurHashHeader,
+      maxImageBytes: maxImageBytes,
+      totalTimeout: totalTimeout,
     )..check();
     _configured = options;
   }
@@ -344,6 +349,12 @@ final class NetworkImageCache {
     return _partials.release(key: key, isTakenOver: running != null && !running.isAborted);
   }
 
+  /// Calls [onRemoval] with each removal the services announce, from the
+  /// first call until the cache is disposed.
+  @internal
+  void followRemovals(void Function(MediaRemoval removal) onRemoval) =>
+      _removals ??= MediaCache.removals.listen(onRemoval);
+
   /// Keeps the image of [url] from the purge and from the budget, while a
   /// controller gives it to a widget, until [releaseHold].
   @internal
@@ -417,6 +428,8 @@ final class NetworkImageCache {
 
   Future<void> _close() async {
     _opening.refuse();
+    await _removals?.cancel();
+    _removals = null;
     await _downloads.stopAll();
     await _opening.close();
     if (_environment.isOwningClient) {

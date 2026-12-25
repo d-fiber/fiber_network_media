@@ -1,3 +1,11 @@
+## 2.0.0
+
+* **Breaking:** `NetworkImageErrorCode` has a new value, `tooLarge`.
+* **Breaking:** `BlurHash.isValid` also checks that each component is in its range. A hash out of range, such as `00~~~~`, is no longer drawn, and a server that sends one through `blurHashHeader` gets a computed blurhash instead of a crash of every placeholder.
+* A resume whose 206 stops before the last byte of the image, holds another size, or announces another length downloads the whole image again, instead of keeping a truncated image as whole.
+* `NetworkImageCacheOptions.maxImageBytes` stops a download larger than a limit with the code `tooLarge`, and `NetworkImageCacheOptions.totalTimeout` stops a download longer than a limit with the code `timeout`. Both are off by default.
+* The decoded images the services delete are followed by the running cache, and no longer after it was disposed.
+
 ## 1.1.1
 
 * Requires `fiber_network_media` 1.0.6 and `fiber_observable` 3.0.1 or later, their latest versions.

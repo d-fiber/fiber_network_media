@@ -174,9 +174,12 @@ final class ImageDownloader {
         resumed: resumed,
       );
     } on Object catch (error) {
-      final isFullDisk = error is NetworkImageException && error.code == NetworkImageErrorCode.storage;
+      final isWorthKeeping = switch (error) {
+        NetworkImageException(code: NetworkImageErrorCode.storage || NetworkImageErrorCode.tooLarge) => false,
+        _ => true,
+      };
       final received = download.receivedBytes;
-      if (isFullDisk || !body.isResumable || received <= 0) {
+      if (!isWorthKeeping || !body.isResumable || received <= 0) {
         await storage.deletePart(fileName);
       } else {
         await partials.keepOrDelete(

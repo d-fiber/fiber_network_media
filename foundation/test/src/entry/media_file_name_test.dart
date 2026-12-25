@@ -27,6 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'dart:math';
+
 import 'package:fiber_network_media/fiber_network_media.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -98,5 +100,65 @@ void main() {
 
     // Assert
     expect(readBack, key);
+  });
+
+  group('a URL whose path is not valid UTF-8', () {
+    final hostile = <String, Uri>{
+      'a byte that starts no character': Uri.parse('https://example.com/%FF.png'),
+      'a character cut short': Uri.parse('https://example.com/photo%C3.png'),
+      'an encoded lone surrogate': Uri(scheme: 'https', host: 'example.com', path: '/a\uD800.png'),
+    };
+    for (final MapEntry(key: problem, value: hostileUrl) in hostile.entries) {
+      test('with $problem still gets the extension of its path', () {
+        // Act
+        final name = MediaFileName.of(
+          key: MediaKey.of(hostileUrl),
+          url: hostileUrl,
+          mimeType: 'application/octet-stream',
+          kind: MediaKind.image,
+        );
+
+        // Assert
+        expect(name.value, '${MediaKey.of(hostileUrl).value}.png');
+      });
+    }
+  });
+
+  test('a name never leaves the folder, whatever the path, the query and the MIME type', () {
+    // Arrange
+    const pieces = [
+      '..',
+      '/',
+      r'\',
+      '%2F',
+      '%2e%2e',
+      '%FF',
+      '\u0000',
+      '\u202E',
+      'e\u0301',
+      '?',
+      '#',
+      '.png',
+      '.jpg?x=.exe',
+    ];
+    final random = Random(162);
+    String junk() => [for (var i = random.nextInt(10); i > 0; i--) pieces[random.nextInt(pieces.length)]].join();
+    final names = <String>[];
+
+    // Act
+    for (var round = 0; round < 2000; round++) {
+      final hostileUrl = Uri(scheme: 'https', host: 'example.com', path: '/${junk()}/${junk()}', query: junk());
+      names.add(
+        MediaFileName.of(
+          key: MediaKey.of(hostileUrl),
+          url: hostileUrl,
+          mimeType: random.nextBool() ? junk() : null,
+          kind: MediaKind.values[random.nextInt(MediaKind.values.length)],
+        ).value,
+      );
+    }
+
+    // Assert
+    expect(names, everyElement(matches(RegExp(r'^[0-9a-f]{64}\.[a-z0-9]{1,5}$'))));
   });
 }

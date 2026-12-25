@@ -1,3 +1,9 @@
+## 2.0.2
+
+* `MediaFiles.write` runs two writes of one name one after the other, so the file holds the bytes of one of them instead of a mix of both.
+* `MediaFiles.write` answers the size of the file on the disk. A resume from an offset whose partial file is gone or shorter used to answer the offset plus the bytes received.
+* Requires `fiber_database` 2.0.1 or later, its latest version.
+
 ## 2.0.1
 
 * Requires `sqlite3` 3.9.4 or later, its latest version.

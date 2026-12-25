@@ -27,6 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:fiber_network_media/src/entry/media_file_name.dart';
@@ -52,7 +53,9 @@ typedef MediaFolder = Future<Directory> Function();
 ///
 /// A file is written to its partial file first, then renamed, so a file
 /// under its final name is always whole, and a download that stops keeps
-/// its partial file to go on from it later.
+/// its partial file to go on from it later. Two writes of one name run one
+/// after the other, so the file holds the bytes of one of them; give one
+/// folder to one [MediaFiles], which keeps that order.
 ///
 /// ```dart
 /// final files = MediaFiles(() async {
@@ -64,6 +67,7 @@ typedef MediaFolder = Future<Directory> Function();
 /// ```
 final class MediaFiles implements MediaStore {
   final MediaFolder _folder;
+  final Map<String, Completer<void>> _writes = {};
   Directory? _directory;
 
   /// The files in the folder [_folder] finds.
@@ -123,26 +127,42 @@ final class MediaFiles implements MediaStore {
 
   /// Writes [bytes] as [fileName], after the [offset] bytes already in its
   /// partial file (0 starts a new one), and answers the size of the whole
-  /// file.
+  /// file, as the disk holds it.
   ///
   /// The chunks go to the disk as they come, so a stream of any length
   /// fits. The file takes its name only once every byte arrived: until
-  /// then, the bytes stay in the partial file.
+  /// then, the bytes stay in the partial file. A write of a name already
+  /// being written starts once the other one ends.
   ///
   /// Throws what [bytes] throws, and leaves the partial file for the
   /// caller to keep, for a resume, or to delete with [deletePart]. Throws
   /// a [MediaStorageException] of code `write` when the disk refuses a
   /// byte, after deleting the partial file.
   Future<int> write({required MediaFileName fileName, required Stream<List<int>> bytes, int offset = 0}) async {
+    final previous = _writes[fileName.value];
+    final turn = Completer<void>();
+    _writes[fileName.value] = turn;
+    try {
+      await previous?.future;
+      return await _write(fileName: fileName, bytes: bytes, offset: offset);
+    } finally {
+      if (identical(_writes[fileName.value], turn)) {
+        _writes.remove(fileName.value);
+      }
+      turn.complete();
+    }
+  }
+
+  Future<int> _write({required MediaFileName fileName, required Stream<List<int>> bytes, required int offset}) async {
     final part = _fileOf(fileName.part);
-    var byteSize = offset;
+    final int byteSize;
     try {
       final file = await part.open(mode: offset > 0 ? FileMode.writeOnlyAppend : FileMode.writeOnly);
       try {
         await for (final chunk in bytes) {
           await file.writeFrom(chunk);
-          byteSize += chunk.length;
         }
+        byteSize = await file.length();
       } finally {
         await file.close();
       }

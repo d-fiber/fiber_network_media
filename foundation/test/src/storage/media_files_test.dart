@@ -41,6 +41,15 @@ Stream<List<int>> _chunks({required int count, required int chunkSize}) async* {
   }
 }
 
+/// [count] chunks of [value], each one after a pause, as a slow download
+/// sends them while another runs.
+Stream<List<int>> _slowChunks({required int value, required int count}) async* {
+  for (var index = 0; index < count; index++) {
+    await Future<void>.delayed(Duration.zero);
+    yield List<int>.filled(16, value);
+  }
+}
+
 /// [bytes], then a connection lost, as a download cut short.
 Stream<List<int>> _cutAfter(List<int> bytes) async* {
   yield bytes;
@@ -90,6 +99,39 @@ void main() {
     expect(kept, 3);
     expect(size, 5);
     expect(await files.read(name).expand((chunk) => chunk).toList(), [1, 2, 3, 4, 5]);
+  });
+
+  test('two writes of one name at once leave the bytes of one of them, never a mix', () async {
+    // Arrange
+    const count = 32;
+
+    // Act
+    final sizes = await Future.wait([
+      files.write(
+        fileName: name,
+        bytes: _slowChunks(value: 1, count: count),
+      ),
+      files.write(
+        fileName: name,
+        bytes: _slowChunks(value: 2, count: count),
+      ),
+    ]);
+
+    // Assert
+    final written = await files.read(name).expand((chunk) => chunk).toList();
+    expect(sizes, [count * 16, count * 16]);
+    expect(written, hasLength(count * 16));
+    expect(written.toSet(), hasLength(1));
+    expect(await files.partSizeOf(name), isNull);
+  });
+
+  test('a write that resumes from an offset with no partial file answers the size the disk holds', () async {
+    // Act
+    final size = await files.write(fileName: name, bytes: Stream<List<int>>.value([1, 2, 3]), offset: 100);
+
+    // Assert
+    expect(size, 3);
+    expect(await files.sizeOf(name), 3);
   });
 
   test('a range of a file is read alone, as a player that seeks does', () async {

@@ -56,7 +56,7 @@ final class VideoShelf {
     required this.maxBytes,
     this.keepFor = const Duration(days: 30),
   }) {
-    _removals = NetworkMediaChanges.removals.listen(_forget);
+    _removals = mediaRemovals.listen(_forget);
   }
 
   static Future<VideoShelf> open({required int maxBytes}) async {

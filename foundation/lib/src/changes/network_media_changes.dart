@@ -31,40 +31,39 @@ import 'dart:async';
 
 import 'package:fiber_network_media/src/changes/media_removal.dart';
 
-/// The signal between the services, which delete stored media, and the
-/// app, which may still hold them in memory.
+final StreamController<MediaRemoval> _removals = StreamController<MediaRemoval>.broadcast(sync: true);
+
+/// The media the services deleted, each removal once its rows and its files
+/// are gone, as long as the subscription runs. A removal announced before
+/// the listen is not replayed.
 ///
-/// The app and the services of an app run in the same process and
-/// share the table of media. The table is always read again, so a deleted
-/// row is never given back. What the app decoded and keeps in memory is
-/// not read again: without this signal, an image the services cleared
-/// would stay on screen from memory, and its next request would not reach
-/// the device. The services announce each deletion once its rows and its
-/// files are gone; the app listens for as long as it runs.
-///
-/// A listener runs before [announce] returns, so the app forgets the media
-/// before the services tell the user they are gone.
+/// This is the signal between the services, which delete stored media, and
+/// the app, which may still hold them in memory. The app and the services
+/// of an app run in the same process and share the table of media. The
+/// table is always read again, so a deleted row is never given back. What
+/// the app decoded and keeps in memory is not read again: without this
+/// signal, an image the services cleared would stay on screen from memory,
+/// and its next request would not reach the device.
 ///
 /// ```dart
-/// final subscription = NetworkMediaChanges.removals.listen((removal) {
+/// final subscription = mediaRemovals.listen((removal) {
 ///   print('${removal.entries.length} media removed');
 /// });
-/// NetworkMediaChanges.announce(MediaRemoval(deleted));
 /// await subscription.cancel();
 /// ```
-// ignore: avoid_classes_with_only_static_members
-abstract final class NetworkMediaChanges {
-  static final StreamController<MediaRemoval> _removals = StreamController<MediaRemoval>.broadcast(sync: true);
+Stream<MediaRemoval> get mediaRemovals => _removals.stream;
 
-  /// Every removal announced from now on, as long as the subscription
-  /// runs. A removal announced before the listen is not replayed.
-  static Stream<MediaRemoval> get removals => _removals.stream;
-
-  /// Tells every listener of [removals] that the media of [removal] are
-  /// gone. A removal without any entry tells no one.
-  static void announce(MediaRemoval removal) {
-    if (removal.entries.isNotEmpty) {
-      _removals.add(removal);
-    }
+/// Tells every listener of [mediaRemovals] that the media of [removal] are
+/// gone. A removal without any entry tells no one.
+///
+/// A listener runs before this returns, so the app forgets the media before
+/// the services tell the user they are gone.
+///
+/// ```dart
+/// announceMediaRemoval(MediaRemoval(deleted));
+/// ```
+void announceMediaRemoval(MediaRemoval removal) {
+  if (removal.entries.isNotEmpty) {
+    _removals.add(removal);
   }
 }

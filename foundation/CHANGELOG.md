@@ -1,3 +1,37 @@
+## 2.0.0
+
+### Breaking changes
+
+`MediaCache` and `NetworkMediaChanges`, two classes of static members only, are replaced by top-level functions of the same libraries:
+
+| 1.x | 2.0.0 |
+| --- | --- |
+| `MediaCache.open()` | `openMediaCache()` |
+| `MediaCache.inMemory()` | `openMediaCacheInMemory()` |
+| `MediaCache.removals` | `mediaRemovals` |
+| `NetworkMediaChanges.removals` | `mediaRemovals` |
+| `NetworkMediaChanges.announce(removal)` | `announceMediaRemoval(removal)` |
+
+`package:fiber_network_media/caching.dart` exports `openMediaCache`, `openMediaCacheInMemory` and `mediaRemovals`, but not `announceMediaRemoval`, which stays with the services in `package:fiber_network_media/fiber_network_media.dart`.
+
+To migrate, replace each call of the left column by the one on its right:
+
+```dart
+// 1.x
+final entries = await MediaCache.open();
+MediaCache.removals.listen(forget);
+NetworkMediaChanges.announce(MediaRemoval(deleted));
+
+// 2.0.0
+final entries = await openMediaCache();
+mediaRemovals.listen(forget);
+announceMediaRemoval(MediaRemoval(deleted));
+```
+
+### Other changes
+
+* Requires `fiber_database` 2.0.0, its latest version. Its breaking changes leave the tables of this package and the code its builder writes unchanged.
+
 ## 1.0.7
 
 * `MediaFileName.of` and `MediaKind.ofUrl` read the extension of a URL whose path is not valid UTF-8, such as `/%FF.png`, instead of throwing a `FormatException`.

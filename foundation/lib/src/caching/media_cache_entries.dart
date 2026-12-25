@@ -41,7 +41,7 @@ import 'package:fiber_network_media/src/kind/media_kind.dart';
 /// through the full `MediaEntries`.
 ///
 /// ```dart
-/// final entries = await MediaCache.open();
+/// final entries = await openMediaCache();
 /// final entry = entries.findByUrl(url);
 /// if (entry != null && !entry.isExpiredAt(DateTime.now())) {
 ///   entries.markUsed(keys: [entry.id], at: DateTime.now().toUtc());

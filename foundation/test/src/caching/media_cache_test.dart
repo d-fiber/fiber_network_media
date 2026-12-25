@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:fiber_network_media/caching.dart';
-import 'package:fiber_network_media/fiber_network_media.dart' show NetworkMediaChanges;
+import 'package:fiber_network_media/fiber_network_media.dart' show announceMediaRemoval;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/entries.dart';
@@ -36,7 +36,7 @@ import '../../support/entries.dart';
 void main() {
   test('the entries a cache opens find what it stores and marks as used', () async {
     // Arrange
-    final entries = await MediaCache.inMemory();
+    final entries = await openMediaCacheInMemory();
     addTearDown(entries.close);
     final entry = entryOf(path: 'avatar.png');
     final usedAt = start.add(const Duration(hours: 1));
@@ -52,7 +52,7 @@ void main() {
 
   test('a cache clears its own kind and leaves the others alone', () async {
     // Arrange
-    final entries = await MediaCache.inMemory();
+    final entries = await openMediaCacheInMemory();
     addTearDown(entries.close);
     final image = entryOf(path: 'a.png');
     final video = entryOf(path: 'b.mp4', kind: MediaKind.video);
@@ -71,12 +71,12 @@ void main() {
   test('a cache hears what the services announce', () {
     // Arrange
     final removals = <MediaRemoval>[];
-    final subscription = MediaCache.removals.listen(removals.add);
+    final subscription = mediaRemovals.listen(removals.add);
     addTearDown(subscription.cancel);
     final removal = MediaRemoval([entryOf(path: 'a.png')]);
 
     // Act
-    NetworkMediaChanges.announce(removal);
+    announceMediaRemoval(removal);
 
     // Assert
     expect(removals, [removal]);

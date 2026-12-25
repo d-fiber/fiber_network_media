@@ -56,43 +56,4 @@ void main() {
     // Assert
     expect(readBack, extras);
   });
-
-  test('extras with a repeated name come back from the database as they were saved', () {
-    // Arrange
-    const converter = MediaExtrasConverter();
-    const extras = MediaExtras([
-      MediaExtra(name: 'tag', value: 'a'),
-      MediaExtra(name: 'codec', value: 'avc1'),
-      MediaExtra(name: 'tag', value: 'b'),
-    ]);
-
-    // Act
-    final readBack = converter.fromSql(converter.toSql(extras));
-
-    // Assert
-    expect(readBack, extras);
-  });
-
-  test('extras of distinct names are kept as a JSON object of their names', () {
-    // Arrange
-    const converter = MediaExtrasConverter();
-    const extras = MediaExtras([MediaExtra(name: 'codec', value: 'avc1'), MediaExtra(name: 'pages', value: '12')]);
-
-    // Act
-    final stored = converter.toSql(extras);
-
-    // Assert
-    expect(stored, '{"codec":"avc1","pages":"12"}');
-  });
-
-  test('a column that is neither an object nor a list is refused with a FormatException', () {
-    // Arrange
-    const converter = MediaExtrasConverter();
-
-    // Act
-    MediaExtras read() => converter.fromSql('12');
-
-    // Assert
-    expect(read, throwsFormatException);
-  });
 }

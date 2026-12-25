@@ -83,6 +83,6 @@ final class CacheEnvironment {
     isOwningClient: true,
     storage: systemImageStorage,
     encode: blurHashInBackground,
-    openEntries: MediaCache.open,
+    openEntries: openMediaCache,
   );
 }

@@ -1,3 +1,7 @@
+## 2.1.0
+
+* Requires `fiber_network_media` 2.0.0 and `fiber_observable` 3.0.3 or later, their latest versions.
+
 ## 2.0.0
 
 * **Breaking:** `NetworkImageErrorCode` has a new value, `tooLarge`.

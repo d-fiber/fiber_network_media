@@ -138,6 +138,22 @@ void main() {
     expect(NetworkImageCache.instance.options.ttl, const Duration(days: 4));
   });
 
+  test('a ttl past the last date a DateTime holds is refused', () {
+    // Act
+    void configure() => NetworkImageCache.configure(ttl: const Duration(days: 99990000));
+
+    // Assert
+    expect(configure, _refused(NetworkImageErrorCode.invalidOptions));
+  });
+
+  test('a ttl of the largest Duration is refused, not wrapped to a past date', () {
+    // Act
+    void configure() => NetworkImageCache.configure(ttl: const Duration(microseconds: 0x7FFFFFFFFFFFFFFF));
+
+    // Assert
+    expect(configure, _refused(NetworkImageErrorCode.invalidOptions));
+  });
+
   test('a size of zero is refused', () {
     // Act
     void configure() => NetworkImageCache.configure(maxBytes: 0);

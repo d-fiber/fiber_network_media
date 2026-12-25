@@ -61,4 +61,13 @@ void main() {
     // Assert
     expect(waits, everyElement(isNull));
   });
+
+  test('a count of seconds past what a Duration holds asks the longest wait, never a negative one', () {
+    // Act
+    final waits = [retryDelayOf('9223372036854775807'), retryDelayOf('9300000000000')];
+
+    // Assert
+    const longest = Duration(seconds: 9223372036854);
+    expect(waits, [longest, longest]);
+  });
 }

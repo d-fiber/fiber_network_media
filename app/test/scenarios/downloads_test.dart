@@ -531,4 +531,64 @@ void main() {
     );
     await eventually(condition: () => harness.fileNames.isEmpty);
   });
+
+  test('a ttl past the last date a DateTime holds is refused before any download', () async {
+    // Arrange
+    final harness = await CacheHarness.start();
+    final png = await pngOf(width: 4, height: 4);
+    harness.server.route(
+      path: '/forever.png',
+      route: (request) async {
+        request.response
+          ..headers.contentType = ContentType('image', 'png')
+          ..contentLength = png.length
+          ..add(png);
+        await request.response.close();
+      },
+    );
+
+    // Act
+    final loading = harness.cache.image(url: harness.server.url('/forever.png'), ttl: const Duration(days: 99990000));
+
+    // Assert
+    await expectLater(loading, _failsWith(NetworkImageErrorCode.invalidOptions));
+    expect(harness.server.requests, isEmpty);
+    expect(harness.fileNames, isEmpty);
+  });
+
+  test(
+    'the headers of the options go to every host, and a redirect to another origin drops only Authorization',
+    () async {
+      // Arrange
+      final harness = await CacheHarness.start(
+        options: const NetworkImageCacheOptions(headers: {'authorization': 'Bearer secret', 'x-app': 'shop'}),
+      );
+      final png = await pngOf(width: 4, height: 4);
+      final other = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => other.close(force: true));
+      final received = <String, String?>{};
+      other.listen((request) async {
+        received['authorization'] = request.headers.value('authorization');
+        received['x-app'] = request.headers.value('x-app');
+        request.response
+          ..headers.contentType = ContentType('image', 'png')
+          ..contentLength = png.length
+          ..add(png);
+        await request.response.close();
+      });
+      harness.server.route(
+        path: '/moved.png',
+        route: (request) async {
+          await request.response.redirect(Uri.parse('http://127.0.0.1:${other.port}/moved.png'));
+        },
+      );
+
+      // Act
+      final image = await harness.cache.image(url: harness.server.url('/moved.png'));
+
+      // Assert
+      expect(image.width, 4);
+      expect(received, {'authorization': null, 'x-app': 'shop'});
+    },
+  );
 }

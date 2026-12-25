@@ -155,7 +155,9 @@ final class NetworkImageCache {
   /// }
   /// ```
   ///
-  /// The options apply to every later start, until the next call.
+  /// The options apply to every later start, until the next call. The
+  /// `headers` go to every image host: see [NetworkImageCacheOptions.headers]
+  /// before giving them a credential.
   ///
   /// Throws a `NetworkImageException` of code `alreadyInitialized` while
   /// the cache runs, between [initialize] and [dispose]: options given

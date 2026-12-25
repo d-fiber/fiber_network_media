@@ -1,3 +1,10 @@
+## 2.1.1
+
+* A `Retry-After` count of seconds past what a `Duration` holds gives the longest wait, where it overflowed to a negative one that made a retry start at once.
+* A ttl whose expiry would come after the last date a `DateTime` holds is refused with the code `invalidOptions`, by `configure` and by `image`, before any download. It used to download and write the image, then throw a raw `RangeError`, or, for the largest `Duration`, wrap to an expiry in the past.
+* The doc of `NetworkImageCacheOptions.headers` says that the headers go to every image host, and that a redirect to another origin drops only `Authorization`.
+* Requires `fiber_network_media` 2.0.2 or later, its latest version.
+
 ## 2.1.0
 
 * Requires `fiber_network_media` 2.0.0, `fiber_observable` 3.0.4 and `fiber_parity` 2.0.0 or later, their latest versions.

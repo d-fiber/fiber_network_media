@@ -27,6 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:fiber_app_network_media/src/cache/ttl_limit.dart';
 import 'package:fiber_app_network_media/src/errors/network_image_exception.dart';
 import 'package:fiber_app_network_media/src/image/blur_hash.dart';
 import 'package:fiber_network_media/caching.dart';
@@ -61,13 +62,19 @@ final class ImageRequest {
 
   /// Throws a `NetworkImageException` unless the cache can serve this
   /// request: of code `invalidUrl` for a URL that is not `http` or
-  /// `https`, of code `invalidOptions` for a [ttl] of zero or less.
+  /// `https`, of code `invalidOptions` for a [ttl] of zero or less, or one
+  /// whose expiry would come after the last date a `DateTime` holds.
   void check() {
     if (!url.isScheme('http') && !url.isScheme('https')) {
       throw NetworkImageException.invalidUrl(url);
     }
     if (ttl <= Duration.zero) {
       throw NetworkImageException.invalidOptions('The ttl of $url is $ttl: give it a positive duration.');
+    }
+    if (outlivesTheLastDate(ttl)) {
+      throw NetworkImageException.invalidOptions(
+        'The ttl of $url is $ttl, so it would expire after the last date a DateTime holds: give it a shorter duration.',
+      );
     }
   }
 }

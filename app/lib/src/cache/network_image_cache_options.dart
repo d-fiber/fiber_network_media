@@ -27,6 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:fiber_app_network_media/src/cache/ttl_limit.dart';
 import 'package:fiber_app_network_media/src/errors/network_image_exception.dart';
 import 'package:flutter/foundation.dart';
 
@@ -83,6 +84,12 @@ final class NetworkImageCacheOptions {
 
   /// The headers sent with every download, such as an `Authorization`
   /// for images behind a login. They are never stored.
+  ///
+  /// They go to every host the cache downloads from, whatever the URL, so
+  /// give a credential here only when every image URL the app shows is on
+  /// a host it trusts: an app that shows images its users link would send
+  /// it to any host they choose. On a redirect to another origin, the
+  /// `dart:io` client drops `Authorization`, but not the other headers.
   final Map<String, String> headers;
 
   /// The response header that holds the blurhash of the image, read in
@@ -122,6 +129,12 @@ final class NetworkImageCacheOptions {
       throw NetworkImageException.invalidOptions(
         'ttl is $ttl, but an image has to be kept for some time: give it a '
         'positive duration, such as Duration(days: 30).',
+      );
+    }
+    if (outlivesTheLastDate(ttl)) {
+      throw NetworkImageException.invalidOptions(
+        'ttl is $ttl, so an image would expire after the last date a '
+        'DateTime holds: give it a shorter duration, such as Duration(days: 30).',
       );
     }
     if (maxBytes <= 0) {

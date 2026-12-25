@@ -31,10 +31,14 @@ import 'package:clock/clock.dart';
 import 'package:http_parser/http_parser.dart';
 import 'package:meta/meta.dart';
 
+/// The most whole seconds a `Duration` holds.
+const int _longestSeconds = 9223372036854;
+
 /// The wait a `Retry-After` of [header] asks, written as a count of seconds
 /// or as a date, `null` without one or when it cannot be read.
 ///
-/// A date already past asks no wait at all.
+/// A date already past asks no wait at all, and a count of seconds past
+/// what a `Duration` holds asks the longest one.
 ///
 /// ```dart
 /// retryDelayOf('120'); // 2 minutes
@@ -44,7 +48,8 @@ import 'package:meta/meta.dart';
 Duration? retryDelayOf(String? header) {
   if (header == null) return null;
   final seconds = int.tryParse(header.trim());
-  if (seconds != null) return seconds < 0 ? null : Duration(seconds: seconds);
+  if (seconds != null)
+    return seconds < 0 ? null : Duration(seconds: seconds < _longestSeconds ? seconds : _longestSeconds);
   try {
     final wait = parseHttpDate(header).difference(clock.now());
     return wait.isNegative ? Duration.zero : wait;

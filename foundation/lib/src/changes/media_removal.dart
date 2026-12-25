@@ -32,7 +32,7 @@ import 'package:fiber_network_media/src/kind/media_kind.dart';
 import 'package:meta/meta.dart';
 
 /// The media the services just deleted, entries and files, as
-/// `announceMediaRemoval` announces them.
+/// `NetworkMediaChanges` announces them.
 ///
 /// The app keeps some media in memory after reading them from the device,
 /// such as the decoded pictures of `network_image`. A screen of the
@@ -41,7 +41,7 @@ import 'package:meta/meta.dart';
 /// downloads them again when they are next asked.
 ///
 /// ```dart
-/// mediaRemovals.listen((removal) {
+/// NetworkMediaChanges.removals.listen((removal) {
 ///   for (final url in removal.urlsOf(MediaKind.image)) {
 ///     forgetDecoded(url);
 ///   }

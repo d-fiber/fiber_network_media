@@ -49,7 +49,7 @@ typedef KindFiles = MediaStore Function(MediaKind kind);
 /// through here.
 ///
 /// Every deletion removes the rows first, then their files, then tells the
-/// app through `announceMediaRemoval`, so that it drops the pictures it
+/// app through `NetworkMediaChanges`, so that it drops the pictures it
 /// decoded and downloads them again when they are next shown. A deletion
 /// runs batch after batch, so a cache of thousands of media never holds
 /// the database for long. A download the app runs meanwhile goes on, and
@@ -186,6 +186,6 @@ final class NetworkMediaStore {
         await _filesOf(kind).delete(names);
       }
     }
-    announceMediaRemoval(MediaRemoval(forgotten));
+    NetworkMediaChanges.announce(MediaRemoval(forgotten));
   }
 }

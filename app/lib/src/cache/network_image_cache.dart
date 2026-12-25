@@ -352,7 +352,8 @@ final class NetworkImageCache {
   /// Calls [onRemoval] with each removal the services announce, from the
   /// first call until the cache is disposed.
   @internal
-  void followRemovals(void Function(MediaRemoval removal) onRemoval) => _removals ??= mediaRemovals.listen(onRemoval);
+  void followRemovals(void Function(MediaRemoval removal) onRemoval) =>
+      _removals ??= MediaCache.removals.listen(onRemoval);
 
   /// Keeps the image of [url] from the purge and from the budget, while a
   /// controller gives it to a widget, until [releaseHold].

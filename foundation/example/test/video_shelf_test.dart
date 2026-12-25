@@ -116,7 +116,7 @@ void main() {
     final entry = await shelf.save(video: bee, mimeType: 'video/mp4', bytes: _bytes(40));
     shelf.play(bee.url);
 
-    announceMediaRemoval(MediaRemoval([entry]));
+    NetworkMediaChanges.announce(MediaRemoval([entry]));
 
     expect(shelf.playing, isNull);
   });

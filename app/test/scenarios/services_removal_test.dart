@@ -86,7 +86,7 @@ void main() {
     final isDecodedBefore = decoded.containsKey(provider);
 
     // Act
-    announceMediaRemoval(MediaRemoval([_entryOf(url: url, kind: MediaKind.image)]));
+    NetworkMediaChanges.announce(MediaRemoval([_entryOf(url: url, kind: MediaKind.image)]));
 
     // Assert
     expect(isDecodedBefore, isTrue);
@@ -103,7 +103,7 @@ void main() {
     harness.entries.delete([entry.id]);
 
     // Act
-    announceMediaRemoval(MediaRemoval([entry]));
+    NetworkMediaChanges.announce(MediaRemoval([entry]));
     await _decode(CachedImageProvider(url: url));
 
     // Assert
@@ -119,7 +119,7 @@ void main() {
     await _decode(provider);
 
     // Act
-    announceMediaRemoval(MediaRemoval([_entryOf(url: url, kind: MediaKind.video)]));
+    NetworkMediaChanges.announce(MediaRemoval([_entryOf(url: url, kind: MediaKind.video)]));
 
     // Assert
     expect(PaintingBinding.instance.imageCache.containsKey(provider), isTrue);

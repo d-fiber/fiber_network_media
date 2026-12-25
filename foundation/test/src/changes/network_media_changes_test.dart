@@ -36,11 +36,11 @@ void main() {
   test('a listener gets each removal before announce returns', () {
     // Arrange
     final removals = <MediaRemoval>[];
-    final subscription = mediaRemovals.listen(removals.add);
+    final subscription = NetworkMediaChanges.removals.listen(removals.add);
     final removal = MediaRemoval([entryOf(path: 'a.png')]);
 
     // Act
-    announceMediaRemoval(removal);
+    NetworkMediaChanges.announce(removal);
 
     // Assert
     expect(removals, [removal]);
@@ -50,10 +50,10 @@ void main() {
   test('a removal without any entry is not announced', () {
     // Arrange
     final removals = <MediaRemoval>[];
-    final subscription = mediaRemovals.listen(removals.add);
+    final subscription = NetworkMediaChanges.removals.listen(removals.add);
 
     // Act
-    announceMediaRemoval(const MediaRemoval([]));
+    NetworkMediaChanges.announce(const MediaRemoval([]));
 
     // Assert
     expect(removals, isEmpty);
@@ -62,11 +62,11 @@ void main() {
 
   test('a removal announced before the listen is not replayed', () {
     // Arrange
-    announceMediaRemoval(MediaRemoval([entryOf(path: 'a.png')]));
+    NetworkMediaChanges.announce(MediaRemoval([entryOf(path: 'a.png')]));
     final removals = <MediaRemoval>[];
 
     // Act
-    final subscription = mediaRemovals.listen(removals.add);
+    final subscription = NetworkMediaChanges.removals.listen(removals.add);
 
     // Assert
     expect(removals, isEmpty);

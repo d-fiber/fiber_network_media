@@ -28,28 +28,34 @@
 // in legal action.
 
 import 'package:fiber_network_media/src/caching/media_cache_entries.dart';
+import 'package:fiber_network_media/src/changes/media_removal.dart';
+import 'package:fiber_network_media/src/changes/network_media_changes.dart';
 import 'package:fiber_network_media/src/entry/media_entries.dart';
 
-/// Opens the entries a cache of the app keeps, in the database of the app,
-/// bringing the table up to date first.
+/// Where a cache of the app opens its entries and hears what the services
+/// deleted.
 ///
-/// The entries are those of the shared table, seen through
+/// The entries it opens are those of the shared table, seen through
 /// [MediaCacheEntries]: the cache finds, stores and evicts its own media,
-/// and leaves the measures and the announcements to the services. The
-/// media the services delete are heard through `mediaRemovals`.
+/// and leaves the measures and the announcements to the services.
 ///
 /// ```dart
-/// final entries = await openMediaCache();
-/// final subscription = mediaRemovals.listen((removal) {
+/// final entries = await MediaCache.open();
+/// final subscription = MediaCache.removals.listen((removal) {
 ///   removal.urlsOf(MediaKind.image).forEach(forget);
 /// });
 /// ```
-Future<MediaCacheEntries> openMediaCache() => MediaEntries.open();
+// ignore: avoid_classes_with_only_static_members
+abstract final class MediaCache {
+  /// Opens the entries in the database of the app, bringing the table up
+  /// to date first.
+  static Future<MediaCacheEntries> open() => MediaEntries.open();
 
-/// Opens the entries of a cache in a database in memory, for a test: no
-/// file and no key of the device is touched.
-///
-/// ```dart
-/// final entries = await openMediaCacheInMemory();
-/// ```
-Future<MediaCacheEntries> openMediaCacheInMemory() => MediaEntries.inMemory();
+  /// Opens the entries in a database in memory, for a test: no file and no
+  /// key of the device is touched.
+  static Future<MediaCacheEntries> inMemory() => MediaEntries.inMemory();
+
+  /// The media the services deleted, each removal once its entries and its
+  /// files are gone, heard before the services tell the user.
+  static Stream<MediaRemoval> get removals => NetworkMediaChanges.removals;
+}

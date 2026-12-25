@@ -38,7 +38,7 @@ import '../../support/store_harness.dart';
 /// The removals announced while the test runs.
 List<MediaRemoval> _followRemovals() {
   final removals = <MediaRemoval>[];
-  final subscription = mediaRemovals.listen(removals.add);
+  final subscription = NetworkMediaChanges.removals.listen(removals.add);
   addTearDown(subscription.cancel);
   return removals;
 }

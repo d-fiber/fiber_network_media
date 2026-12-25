@@ -5,7 +5,6 @@
 * A resume whose 206 stops before the last byte of the image, holds another size, or announces another length downloads the whole image again, instead of keeping a truncated image as whole.
 * `NetworkImageCacheOptions.maxImageBytes` stops a download larger than a limit with the code `tooLarge`, and `NetworkImageCacheOptions.totalTimeout` stops a download longer than a limit with the code `timeout`. Both are off by default.
 * The decoded images the services delete are followed by the running cache, and no longer after it was disposed.
-* Requires `fiber_network_media` 2.0.0 or later, its latest version.
 
 ## 1.1.1
 

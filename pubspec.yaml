@@ -7,10 +7,6 @@ environment:
 workspace:
   - foundation
   - foundation/example
-  - app
-  - app/example
-  - services
-  - services/example
 
 hooks:
   user_defines:

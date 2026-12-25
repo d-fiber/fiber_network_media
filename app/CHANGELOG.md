@@ -1,3 +1,8 @@
+## 2.1.0
+
+* Requires `fiber_network_media` 2.0.0, `fiber_observable` 3.0.4 and `fiber_parity` 2.0.0 or later, their latest versions.
+* The equality of `CachedImage`, `DownloadProgress`, `ImageLocation`, the `ImageDownloadState` values, `CachedImageProvider` and `BlurHashImage` is unchanged by `fiber_parity` 2.0.0. Its new rules only touch an `int` compared with a `double` past 2^53 and maps keyed by NaN, and none of these classes compares such values: each field keeps a single type, and none is a map.
+
 ## 2.0.0
 
 * **Breaking:** `NetworkImageErrorCode` has a new value, `tooLarge`.

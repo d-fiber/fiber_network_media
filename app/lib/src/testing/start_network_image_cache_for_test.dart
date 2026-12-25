@@ -66,6 +66,6 @@ void startNetworkImageCacheForTest({
     isOwningClient: false,
     storage: (_) => FileImageStorage(() async => folder),
     encode: blurHashInBackground,
-    openEntries: MediaCache.inMemory,
+    openEntries: openMediaCacheInMemory,
   ),
 );

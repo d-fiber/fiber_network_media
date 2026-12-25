@@ -75,7 +75,7 @@ void main() {
     final image = await seed.keep('a.png', kind: MediaKind.image, byteSize: 10);
     final video = await seed.keep('c.mp4', kind: MediaKind.video, byteSize: 50);
     final told = <Uri>[];
-    final removals = NetworkMediaChanges.removals.listen((removal) => told.addAll(removal.urlsOf(MediaKind.image)));
+    final removals = mediaRemovals.listen((removal) => told.addAll(removal.urlsOf(MediaKind.image)));
     addTearDown(removals.cancel);
 
     await settings.clear(MediaKind.image);

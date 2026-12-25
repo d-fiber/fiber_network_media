@@ -1,3 +1,7 @@
+## 2.0.1
+
+* Requires `sqlite3` 3.9.4 or later, its latest version.
+
 ## 2.0.0
 
 ### Breaking changes

@@ -45,19 +45,20 @@
 /// own: `MediaEntries`, `MediaUsage` and `announceMediaRemoval`.
 ///
 /// ```dart
-/// final entries = await MediaEntries.open();
-/// final entry = entries.findByUrl(url);
+/// final entries = MediaEntries();
+/// await entries.initialize();
+/// final entry = entries.url(url).get();
 /// entries.usage(); // [MediaUsage(image: 120, 4812345 bytes), ...]
 /// ```
 library;
 
 export 'package:fiber_network_media/gen/database/tables.g.dart' show MediaEntryCopyExtension;
-export 'package:fiber_network_media/src/caching/media_cache.dart';
-export 'package:fiber_network_media/src/caching/media_cache_entries.dart';
 export 'package:fiber_network_media/src/changes/media_removal.dart';
 export 'package:fiber_network_media/src/changes/network_media_changes.dart';
+export 'package:fiber_network_media/src/entry/media_cache_entries.dart';
 export 'package:fiber_network_media/src/entry/media_entries.dart';
 export 'package:fiber_network_media/src/entry/media_entry.dart';
+export 'package:fiber_network_media/src/entry/media_entry_selection.dart';
 export 'package:fiber_network_media/src/entry/media_extras.dart';
 export 'package:fiber_network_media/src/entry/media_file_name.dart';
 export 'package:fiber_network_media/src/entry/media_key.dart';
@@ -67,3 +68,4 @@ export 'package:fiber_network_media/src/kind/media_kind.dart';
 export 'package:fiber_network_media/src/storage/media_storage_error_code.dart';
 export 'package:fiber_network_media/src/storage/media_storage_exception.dart';
 export 'package:fiber_network_media/src/storage/media_store.dart';
+export 'package:fiber_observable/fiber_observable.dart' show NotInitializedError, Observable;

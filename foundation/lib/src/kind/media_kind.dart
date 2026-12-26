@@ -83,9 +83,7 @@ enum MediaKind {
 
   /// The kind the extension of the path of [url] tells, [other] when it
   /// has none or an unknown one.
-  static MediaKind ofUrl(Uri url) {
-    return _kindOfExtension[extensionOfUrl(url)] ?? other;
-  }
+  static MediaKind ofUrl(Uri url) => _kindOfExtension[extensionOfUrl(url)] ?? other;
 
   /// The kind of a medium the server sent as [mimeType] from [url]: the
   /// kind of the type, else the kind of the extension of the URL.

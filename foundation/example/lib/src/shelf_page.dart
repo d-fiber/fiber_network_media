@@ -35,9 +35,7 @@ import 'package:material_ui/material_ui.dart';
 
 final class ShelfPage extends StatefulWidget {
   final VideoShelf shelf;
-
   final List<Video> catalog;
-
   final VideoDownload download;
 
   const ShelfPage({required this.shelf, required this.catalog, required this.download, super.key});
@@ -58,9 +56,7 @@ final class _ShelfPageState extends State<ShelfPage> {
     }
   }
 
-  void _play(Video video) {
-    setState(() => widget.shelf.play(video.url));
-  }
+  void _play(Video video) => setState(() => widget.shelf.play(video.url));
 
   @override
   Widget build(BuildContext context) {

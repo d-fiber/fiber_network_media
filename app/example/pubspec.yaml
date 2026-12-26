@@ -2,13 +2,12 @@ name: fiber_app_network_media_example
 description: Shows images kept on the device by fiber_app_network_media.
 publish_to: none
 
-resolution: workspace
-
 environment:
   sdk: ">=3.13.0 <4.0.0"
 
 dependencies:
-  fiber_app_network_media: ^2.1.1
+  fiber_app_network_media:
+    path: ..
   flutter:
     sdk: flutter
   material_ui: ^1.14.0

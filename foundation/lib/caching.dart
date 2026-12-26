@@ -34,7 +34,7 @@
 /// A cache is the one exception to the app that only writes: it reads,
 /// updates and deletes its own entries, because they are the housekeeping
 /// of a cache, not data the services own. What belongs to the services
-/// stays out: `MediaEntries` with its `count` and `usage`, `MediaUsage`,
+/// stays out: `MediaEntries` with its `usage`, `MediaUsage`,
 /// and `announceMediaRemoval`, through which they tell the app what
 /// they deleted. The files of a device are in
 /// `package:fiber_network_media/files.dart`, which uses
@@ -43,7 +43,8 @@
 /// ```dart
 /// import 'package:fiber_network_media/caching.dart';
 ///
-/// final entries = await openMediaCache();
+/// final entries = MediaCacheEntries();
+/// await entries.initialize();
 /// final eviction = MediaEviction(
 ///   entries: entries,
 ///   files: files,
@@ -55,11 +56,11 @@
 library;
 
 export 'package:fiber_network_media/gen/database/tables.g.dart' show MediaEntryCopyExtension;
-export 'package:fiber_network_media/src/caching/media_cache.dart';
-export 'package:fiber_network_media/src/caching/media_cache_entries.dart';
 export 'package:fiber_network_media/src/changes/media_removal.dart';
 export 'package:fiber_network_media/src/changes/network_media_changes.dart' show mediaRemovals;
+export 'package:fiber_network_media/src/entry/media_cache_entries.dart';
 export 'package:fiber_network_media/src/entry/media_entry.dart';
+export 'package:fiber_network_media/src/entry/media_entry_selection.dart';
 export 'package:fiber_network_media/src/entry/media_extras.dart';
 export 'package:fiber_network_media/src/entry/media_file_name.dart';
 export 'package:fiber_network_media/src/entry/media_key.dart';
@@ -68,3 +69,4 @@ export 'package:fiber_network_media/src/kind/media_kind.dart';
 export 'package:fiber_network_media/src/storage/media_storage_error_code.dart';
 export 'package:fiber_network_media/src/storage/media_storage_exception.dart';
 export 'package:fiber_network_media/src/storage/media_store.dart';
+export 'package:fiber_observable/fiber_observable.dart' show NotInitializedError, Observable;

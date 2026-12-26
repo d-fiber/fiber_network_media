@@ -115,20 +115,37 @@ final class MediaExtras {
   String toString() => 'MediaExtras($values)';
 }
 
-/// Keeps [MediaExtras] in one text column, as a JSON object of its names
-/// and values.
+/// Keeps [MediaExtras] in one text column, as a JSON object of their
+/// names and values, or as a JSON list of `[name, value]` pairs when a name
+/// comes more than once, so that no fact is lost.
 final class MediaExtrasConverter extends ColumnConverter<MediaExtras, String> {
   /// The converter of the column.
   const MediaExtrasConverter();
 
   @override
-  String toSql(MediaExtras value) => jsonEncode({for (final extra in value.values) extra.name: extra.value});
-
-  @override
-  MediaExtras fromSql(String value) {
-    final decoded = jsonDecode(value) as Map<String, Object?>;
-    return MediaExtras([
-      for (final MapEntry(:key, value: stored) in decoded.entries) MediaExtra(name: key, value: '$stored'),
-    ]);
+  String toSql(MediaExtras value) {
+    final names = value.values.map((extra) => extra.name).toList();
+    final isEveryNameUnique = names.every((name) => names.indexOf(name) == names.lastIndexOf(name));
+    return isEveryNameUnique
+        ? jsonEncode({for (final extra in value.values) extra.name: extra.value})
+        : jsonEncode(value.values.map((extra) => [extra.name, extra.value]).toList());
   }
+
+  /// Reads the facts [value] holds, written as a JSON object or as a JSON
+  /// list of `[name, value]` pairs.
+  ///
+  /// Throws a [FormatException] for any other JSON.
+  @override
+  MediaExtras fromSql(String value) => switch (jsonDecode(value)) {
+    final Map<String, Object?> names => MediaExtras(
+      names.entries.map((entry) => MediaExtra(name: entry.key, value: '${entry.value}')).toList(),
+    ),
+    final List<Object?> pairs => MediaExtras(pairs.map((pair) => _extraOf(pair: pair, source: value)).toList()),
+    _ => throw FormatException('The extras of a medium are neither a JSON object nor a JSON list.', value),
+  };
+
+  static MediaExtra _extraOf({required Object? pair, required String source}) => switch (pair) {
+    [final Object? name, final Object? stored] => MediaExtra(name: '$name', value: '$stored'),
+    _ => throw FormatException('An extra of a medium is not a [name, value] pair.', source),
+  };
 }

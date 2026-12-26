@@ -100,7 +100,7 @@ void main() {
     ];
 
     // Act
-    final texts = [for (final exception in exceptions) exception.toString()];
+    final texts = exceptions.map((exception) => exception.toString()).toList();
 
     // Assert
     expect(texts, [

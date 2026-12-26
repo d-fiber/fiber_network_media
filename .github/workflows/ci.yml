@@ -16,6 +16,7 @@ concurrency:
 
 env:
   PACKAGES: foundation app services
+  OUTSIDE_WORKSPACE: app app/example services services/example
 
 jobs:
   analyze:
@@ -29,6 +30,7 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
+      - run: for folder in $OUTSIDE_WORKSPACE; do (cd "$folder" && flutter pub get); done
       - run: dart format --page-width 120 --set-exit-if-changed .
       - run: dart analyze --fatal-infos .
 
@@ -59,6 +61,8 @@ jobs:
       - run: flutter pub get
       - run: flutter test
       - working-directory: ${{ matrix.package }}/example
+        run: flutter pub get
+      - working-directory: ${{ matrix.package }}/example
         run: flutter test
 
   downgrade:
@@ -72,6 +76,7 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub downgrade
+      - run: for folder in $OUTSIDE_WORKSPACE; do (cd "$folder" && flutter pub downgrade); done
       - run: |
           for package in $PACKAGES; do
             dart analyze --fatal-infos "$package/lib"
@@ -209,6 +214,7 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
+      - run: for folder in $OUTSIDE_WORKSPACE; do (cd "$folder" && flutter pub get); done
       - uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932
         with:
           scan-args: |-

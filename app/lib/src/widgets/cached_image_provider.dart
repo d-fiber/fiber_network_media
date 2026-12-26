@@ -116,8 +116,8 @@ final class CachedImageProvider extends ImageProvider<CachedImageProvider> with 
 
   @override
   void props(ParityProps props) => props
-    ..value('url', url)
-    ..value('scale', scale);
+    ..value(name: 'url', value: url)
+    ..value(name: 'scale', value: scale);
 
   @override
   String toString() => 'CachedImageProvider($url, scale: $scale)';

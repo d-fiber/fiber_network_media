@@ -73,8 +73,8 @@ void main() {
     await harness.cache.clear();
 
     // Assert
-    expect(harness.entries.count(kind: MediaKind.image), 0);
-    expect(harness.entries.find(video.id)?.kind, MediaKind.video);
+    expect(harness.entries.kind(MediaKind.image).count(), 0);
+    expect(harness.entries.key(video.id).get()?.kind, MediaKind.video);
   });
 
   test('a video kept under the URL of an image is never given as the '
@@ -93,7 +93,7 @@ void main() {
     expect(peeked, isNull);
     expect(image.width, 4);
     expect(harness.server.countOf('/cover.png'), 1);
-    expect(harness.entries.find(MediaKey.of(url))?.kind, MediaKind.image);
+    expect(harness.entries.key(MediaKey.of(url)).get()?.kind, MediaKind.image);
   });
 
   test('the budget of the images never evicts the media of another '
@@ -110,10 +110,10 @@ void main() {
     // Act
     await harness.cache.image(url: harness.server.url('/a.png'));
     await harness.cache.image(url: harness.server.url('/b.png'));
-    await eventually(condition: () => harness.entries.count(kind: MediaKind.image) == 1);
+    await eventually(condition: () => harness.entries.kind(MediaKind.image).count() == 1);
 
     // Assert
-    expect(harness.entries.find(video.id), isNotNull);
-    expect(harness.entries.find(MediaKey.of(harness.server.url('/b.png'))), isNotNull);
+    expect(harness.entries.key(video.id).get(), isNotNull);
+    expect(harness.entries.key(MediaKey.of(harness.server.url('/b.png'))).get(), isNotNull);
   });
 }

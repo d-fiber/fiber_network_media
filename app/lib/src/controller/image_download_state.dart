@@ -110,7 +110,7 @@ final class ImageDownloadRunning extends ImageDownloadState with Parity {
   const ImageDownloadRunning(this.progress);
 
   @override
-  void props(ParityProps props) => props..value('progress', progress);
+  void props(ParityProps props) => props..value(name: 'progress', value: progress);
 }
 
 /// The controller paused: it waits for no byte, and its download stopped
@@ -124,7 +124,7 @@ final class ImageDownloadPaused extends ImageDownloadState with Parity {
   const ImageDownloadPaused(this.progress);
 
   @override
-  void props(ParityProps props) => props..value('progress', progress);
+  void props(ParityProps props) => props..value(name: 'progress', value: progress);
 }
 
 /// The image is on the device, or at its URL in a browser.
@@ -136,7 +136,7 @@ final class ImageDownloadCompleted extends ImageDownloadState with Parity {
   const ImageDownloadCompleted(this.image);
 
   @override
-  void props(ParityProps props) => props..value('image', image);
+  void props(ParityProps props) => props..value(name: 'image', value: image);
 }
 
 /// The image could not be given, for the reason of [error].
@@ -148,7 +148,7 @@ final class ImageDownloadFailed extends ImageDownloadState with Parity {
   const ImageDownloadFailed(this.error);
 
   @override
-  void props(ParityProps props) => props..value('error', error);
+  void props(ParityProps props) => props..value(name: 'error', value: error);
 }
 
 /// The controller cancelled, or the cache was disposed while it waited.

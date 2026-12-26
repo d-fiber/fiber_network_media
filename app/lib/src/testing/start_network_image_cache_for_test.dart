@@ -40,7 +40,7 @@ import 'package:http/http.dart' as http;
 
 /// Starts `NetworkImageCache.instance` for a test: the images are sent by
 /// [client], kept in [folder], and described in a database in memory, or
-/// in the shared database when a test already opened one.
+/// in the shared database when a test already set one up.
 ///
 /// The test disposes the cache with `NetworkImageCache.dispose`, in real
 /// time, since it waits for the files and the downloads:
@@ -66,6 +66,14 @@ void startNetworkImageCacheForTest({
     isOwningClient: false,
     storage: (_) => FileImageStorage(() async => folder),
     encode: blurHashInBackground,
-    openEntries: openMediaCacheInMemory,
+    entriesFactory: _entriesInMemory,
   ),
 );
+
+/// The entries of the images in a database in memory, or in the shared
+/// database when a test already set one up.
+Future<MediaCacheEntries> _entriesInMemory() async {
+  final entries = MediaCacheEntries();
+  await entries.initialize(isInMemory: true);
+  return entries;
+}

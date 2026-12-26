@@ -53,9 +53,7 @@ Future<CacheHarness> startCacheFor({
       },
     ),
   );
-  if (harness == null) {
-    throw StateError('The harness did not start.');
-  }
+  if (harness == null) throw StateError('The harness did not start.');
   return harness;
 }
 
@@ -68,9 +66,7 @@ Future<void> pumpUntil({
 }) async {
   final deadline = DateTime.now().add(within);
   while (!condition()) {
-    if (DateTime.now().isAfter(deadline)) {
-      throw StateError('The condition still did not hold after $within.');
-    }
+    if (DateTime.now().isAfter(deadline)) throw StateError('The condition still did not hold after $within.');
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump();
   }

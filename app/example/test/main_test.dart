@@ -68,7 +68,7 @@ void main() {
     final png = await _png();
     folder = Directory.systemTemp.createTempSync('image_example_');
     startNetworkImageCacheForTest(
-      client: MockClient((request) async => http.Response.bytes(png, 200, headers: {'content-type': 'image/jpeg'})),
+      client: MockClient((_) async => http.Response.bytes(png, 200, headers: {'content-type': 'image/jpeg'})),
       folder: folder,
     );
   });

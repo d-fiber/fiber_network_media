@@ -57,7 +57,7 @@ final class LocalImageFile extends ImageLocation with Parity {
   const LocalImageFile(this.path);
 
   @override
-  void props(ParityProps props) => props..value('path', path);
+  void props(ParityProps props) => props..value(name: 'path', value: path);
 }
 
 /// An image read from its URL each time, as in a browser.
@@ -69,5 +69,5 @@ final class RemoteImage extends ImageLocation with Parity {
   const RemoteImage(this.url);
 
   @override
-  void props(ParityProps props) => props..value('url', url);
+  void props(ParityProps props) => props..value(name: 'url', value: url);
 }

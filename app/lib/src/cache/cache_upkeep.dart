@@ -48,7 +48,6 @@ final class CacheUpkeep {
   /// How long the purge of the expired images waits between two runs after
   /// a download.
   static const Duration expiryInterval = Duration(days: 1);
-
   final MediaEviction _eviction;
   final int _maxBytes;
   Future<void> _running = Future<void>.value();
@@ -70,7 +69,7 @@ final class CacheUpkeep {
   }
 
   /// Runs every step, after the steps already queued.
-  Future<void> runAll() => _queueRun(() async {
+  Future<void> run() => _queueRun(() async {
     await _purgeExpired();
     await _eviction.sweepOrphans();
     await _keepUnderBudget();

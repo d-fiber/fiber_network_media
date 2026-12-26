@@ -47,7 +47,7 @@ final class RootZoneClient extends http.BaseClient {
     final caller = Zone.current;
     final sending = Zone.root.fork(
       specification: ZoneSpecification(
-        handleUncaughtError: (self, parent, zone, error, stackTrace) {
+        handleUncaughtError: (_, _, _, error, stackTrace) {
           if (error is! http.RequestAbortedException) {
             caller.handleUncaughtError(error, stackTrace);
           }

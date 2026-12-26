@@ -38,6 +38,7 @@ import 'package:fiber_network_media/fiber_network_media.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
+import '../../support/entries_in_memory.dart';
 import '../../support/image_server.dart';
 import '../../support/test_images.dart';
 
@@ -55,7 +56,8 @@ void main() {
   setUp(() async {
     server = await ImageServer.start();
     client = http.Client();
-    entries = await MediaEntries.inMemory();
+    entries = MediaEntries();
+    await entries.initialize(isInMemory: true);
     NetworkImageCache.startWith(
       options: const NetworkImageCacheOptions(),
       environment: CacheEnvironment(
@@ -63,14 +65,14 @@ void main() {
         isOwningClient: false,
         storage: BrowserImageStorage.new,
         encode: blurHashInBackground,
-        openEntries: MediaEntries.inMemory,
+        entriesFactory: entriesInMemory,
       ),
     );
   });
 
   tearDown(() async {
     await NetworkImageCache.dispose();
-    entries.close();
+    await entries.dispose();
     client.close();
     await server.close();
   });

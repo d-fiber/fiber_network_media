@@ -77,5 +77,5 @@ final class BlurHashImage extends ImageProvider<BlurHashImage> with Parity {
   }
 
   @override
-  void props(ParityProps props) => props..value('hash', hash);
+  void props(ParityProps props) => props..value(name: 'hash', value: hash);
 }

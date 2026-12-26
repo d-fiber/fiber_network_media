@@ -96,13 +96,13 @@ final class CachedImage with Parity {
 
   @override
   void props(ParityProps props) => props
-    ..value('url', url)
-    ..value('location', location)
-    ..value('byteSize', byteSize)
-    ..value('createdAt', createdAt)
-    ..value('expiresAt', expiresAt)
-    ..value('contentType', contentType)
-    ..value('width', width)
-    ..value('height', height)
-    ..value('blurHash', blurHash);
+    ..value(name: 'url', value: url)
+    ..value(name: 'location', value: location)
+    ..value(name: 'byteSize', value: byteSize)
+    ..value(name: 'createdAt', value: createdAt)
+    ..value(name: 'expiresAt', value: expiresAt)
+    ..value(name: 'contentType', value: contentType)
+    ..value(name: 'width', value: width)
+    ..value(name: 'height', value: height)
+    ..value(name: 'blurHash', value: blurHash);
 }

@@ -142,9 +142,7 @@ final class ImageBinding {
 
   void _changed() {
     final shown = state.runtimeType;
-    if (shown == _shown && (shown == ImageDownloadRunning || shown == ImageDownloadPaused)) {
-      return;
-    }
+    if (shown == _shown && (shown == ImageDownloadRunning || shown == ImageDownloadPaused)) return;
     _shown = shown;
     onChanged();
   }

@@ -54,7 +54,7 @@ void _storeExpired(CacheHarness harness) {
         expiresAt: _start.add(const Duration(days: 1)),
       ),
   ];
-  harness.entries.saveAll(rows);
+  harness.entries.all.save(rows);
   for (final row in rows) {
     File('${harness.folder.path}/${row.fileName.value}').writeAsBytesSync([1]);
   }
@@ -67,22 +67,22 @@ void main() {
     // Arrange
     final harness = await CacheHarness.start();
     _storeExpired(harness);
-    final watch = Stopwatch();
+    final stopwatch = Stopwatch();
 
     // Act
     await withClock(Clock.fixed(_start.add(const Duration(days: 2))), () async {
       await harness.restart();
-      watch.start();
+      stopwatch.start();
       harness.cache.peek(Uri.parse('https://example.com/0.png'));
       await eventually(
-        condition: () => harness.entries.count() == 0 && harness.fileNames.isEmpty,
+        condition: () => harness.entries.all.count() == 0 && harness.fileNames.isEmpty,
         within: const Duration(seconds: 60),
       );
-      watch.stop();
+      stopwatch.stop();
     });
 
     // Assert
-    debugPrint('Purge of $_entries expired media and files: ${watch.elapsedMilliseconds} ms');
+    debugPrint('Purge of $_entries expired media and files: ${stopwatch.elapsedMilliseconds} ms');
     expect(harness.fileNames, isEmpty);
   });
 
@@ -99,6 +99,6 @@ void main() {
     });
 
     // Assert
-    expect(harness.entries.count(), _entries);
+    expect(harness.entries.all.count(), _entries);
   });
 }

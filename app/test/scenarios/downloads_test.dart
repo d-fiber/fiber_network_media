@@ -83,7 +83,7 @@ void main() {
     var peak = before;
     var received = 0;
     var mostWaiting = 0;
-    final watch = Stopwatch()..start();
+    final stopwatch = Stopwatch()..start();
     final asking = harness.cache.image(url: url);
     await eventually(condition: () => harness.fileNames.isNotEmpty);
     harness.cache.progressOf(url).listen((p) => received = p.receivedBytes);
@@ -97,14 +97,14 @@ void main() {
 
     // Act
     final image = await asking;
-    watch.stop();
+    stopwatch.stop();
     sampler.cancel();
 
     // Assert
     final growth = (peak - before) / (1024 * 1024);
     debugPrint(
-      '512 MB image: ${watch.elapsedMilliseconds} ms, '
-      '${(512 * 1000 / watch.elapsedMilliseconds).toStringAsFixed(0)} MB/s, '
+      '512 MB image: ${stopwatch.elapsedMilliseconds} ms, '
+      '${(512 * 1000 / stopwatch.elapsedMilliseconds).toStringAsFixed(0)} MB/s, '
       'resident memory grew by ${growth.toStringAsFixed(1)} MB at most, '
       'at most ${mostWaiting ~/ 1024} KB received and not written yet',
     );
@@ -176,15 +176,13 @@ void main() {
     final harness = await CacheHarness.start();
     harness.server.route(
       path: '/short.png',
-      route: (request) async {
-        await _writeRaw(
-          request: request,
-          head:
-              'HTTP/1.1 200 OK\r\ncontent-length: 100000\r\n'
-              'content-type: image/png\r\n\r\n',
-          body: List<int>.filled(1000, 1),
-        );
-      },
+      route: (request) => _writeRaw(
+        request: request,
+        head:
+            'HTTP/1.1 200 OK\r\ncontent-length: 100000\r\n'
+            'content-type: image/png\r\n\r\n',
+        body: List<int>.filled(1000, 1),
+      ),
     );
 
     // Act
@@ -193,7 +191,7 @@ void main() {
     // Assert
     await expectLater(asking, _failsWith(NetworkImageErrorCode.network));
     expect(harness.fileNames, isEmpty);
-    expect(harness.entries.count(), 0);
+    expect(harness.entries.all.count(), 0);
   });
 
   test('a server closing in the middle of a chunked body fails as a network '
@@ -202,15 +200,13 @@ void main() {
     final harness = await CacheHarness.start();
     harness.server.route(
       path: '/cut.png',
-      route: (request) async {
-        await _writeRaw(
-          request: request,
-          head:
-              'HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n'
-              'content-type: image/png\r\n\r\n3e8\r\n',
-          body: List<int>.filled(500, 1),
-        );
-      },
+      route: (request) => _writeRaw(
+        request: request,
+        head:
+            'HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n'
+            'content-type: image/png\r\n\r\n3e8\r\n',
+        body: List<int>.filled(500, 1),
+      ),
     );
 
     // Act
@@ -275,9 +271,7 @@ void main() {
     final harness = await CacheHarness.start();
     harness.server.route(
       path: '/old.png',
-      route: (request) async {
-        await request.response.redirect(harness.server.url('/new.png').replace(scheme: 'https'));
-      },
+      route: (request) => request.response.redirect(harness.server.url('/new.png').replace(scheme: 'https')),
     );
 
     // Act
@@ -371,7 +365,7 @@ void main() {
     // Assert
     expect(mostAtOnce, lessThanOrEqualTo(4));
     expect(arrived, List<int>.generate(200, (i) => i));
-    expect(harness.entries.count(), 200);
+    expect(harness.entries.all.count(), 200);
   });
 
   test('one URL asked by a hundred callers is downloaded once', () async {
@@ -460,7 +454,7 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 600));
 
     // Assert
-    expect([for (final url in urls) harness.cache.peek(url)], everyElement(isNull));
+    expect(urls.map((url) => harness.cache.peek(url)).toList(), everyElement(isNull));
   });
 
   test('a blurhash header out of range is not kept: the image gets one computed', () async {
@@ -578,9 +572,7 @@ void main() {
       });
       harness.server.route(
         path: '/moved.png',
-        route: (request) async {
-          await request.response.redirect(Uri.parse('http://127.0.0.1:${other.port}/moved.png'));
-        },
+        route: (request) => request.response.redirect(Uri.parse('http://127.0.0.1:${other.port}/moved.png')),
       );
 
       // Act

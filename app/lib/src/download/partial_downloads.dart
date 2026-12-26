@@ -94,9 +94,7 @@ final class PartialDownloads {
     }
     final partial = _kept.remove(key);
     if (partial == null) return null;
-    if (await _storage.partSizeOf(partial.fileName) == partial.receivedBytes) {
-      return partial;
-    }
+    if (await _storage.partSizeOf(partial.fileName) == partial.receivedBytes) return partial;
     await _deletePart(key: key, partial: partial);
     return null;
   }
@@ -108,11 +106,12 @@ final class PartialDownloads {
     }
   }
 
-  /// Forgets every partial download, whose files the caller deletes.
-  void forgetAll() => _kept.clear();
+  /// Every partial download kept: `all.forget()` forgets them, and the
+  /// caller deletes their files.
+  PartialDownloadSelection get all => PartialDownloadSelection(_kept);
 
   Future<void> _deletePart({required MediaKey key, required PartialDownload partial}) {
-    final deleting = _storage.deletePart(partial.fileName);
+    final deleting = _storage.part(partial.fileName).delete();
     _deleting[key] = deleting;
     return deleting.whenComplete(() {
       if (identical(_deleting[key], deleting)) {
@@ -120,4 +119,17 @@ final class PartialDownloads {
       }
     });
   }
+}
+
+/// The partial downloads kept, chosen by `PartialDownloads.all`.
+@internal
+final class PartialDownloadSelection {
+  final Map<MediaKey, PartialDownload> _kept;
+
+  /// The selection of the partial downloads of [_kept].
+  const PartialDownloadSelection(this._kept);
+
+  /// Forgets the selected partial downloads, whose files the caller
+  /// deletes.
+  void forget() => _kept.clear();
 }

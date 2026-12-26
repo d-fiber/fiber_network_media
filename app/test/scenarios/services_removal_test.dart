@@ -99,8 +99,8 @@ void main() {
     harness.server.serveBytes(path: '/cover.png', bytes: await pngOf(width: 4, height: 4));
     final url = harness.server.url('/cover.png');
     await _decode(CachedImageProvider(url: url));
-    final entry = harness.entries.findByUrl(url)!;
-    harness.entries.delete([entry.id]);
+    final entry = harness.entries.url(url).get()!;
+    harness.entries.keys([entry.id]).delete();
 
     // Act
     announceMediaRemoval(MediaRemoval([entry]));

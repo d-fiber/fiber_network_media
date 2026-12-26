@@ -31,17 +31,17 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:fiber_app_network_media/src/cache/cache_upkeep.dart';
+import 'package:fiber_app_network_media/src/cache/image_entry_at_key.dart';
 import 'package:fiber_app_network_media/src/image/image_location.dart';
-import 'package:fiber_app_network_media/src/storage/image_entry_extension.dart';
 import 'package:fiber_app_network_media/src/storage/image_storage.dart';
 import 'package:fiber_network_media/caching.dart';
 import 'package:meta/meta.dart';
 
-/// The cache once its table and its folder are open: the entries and the
+/// The cache once its table and its folder are set up: the entries and the
 /// files of the images, read and written together, and the upkeep that
 /// deletes what is no longer kept.
 @internal
-final class OpenCache {
+final class ReadyCache {
   /// The entries of the images.
   final MediaCacheEntries entries;
 
@@ -51,17 +51,15 @@ final class OpenCache {
   /// The deletions in the background.
   final CacheUpkeep upkeep;
   final List<MediaKey> _usedSinceLastWrite = [];
-  bool _isClosed = false;
+  bool _isDisposed = false;
 
   /// The cache of [entries] and [storage], kept by [upkeep].
-  OpenCache({required this.entries, required this.storage, required this.upkeep});
+  ReadyCache({required this.entries, required this.storage, required this.upkeep});
 
-  /// The entry of the image [key], `null` when there is none, or when the
-  /// entry of that URL is of another kind, kept by another package.
-  MediaEntry? find(MediaKey key) => switch (entries.find(key)) {
-    final entry? when entry.isImage => entry,
-    _ => null,
-  };
+  /// The image of [key]: `key(key).get()` reads its entry, `null` when
+  /// there is none or when the entry of that URL is of another kind, kept
+  /// by another package, and `key(key).delete()` deletes it with its files.
+  ImageEntryAtKey key(MediaKey key) => ImageEntryAtKey(entries: entries, storage: storage, key: key);
 
   /// Whether [entry] stopped being fresh now.
   bool isExpired(MediaEntry entry) => entry.isExpiredAt(clock.now());
@@ -75,14 +73,8 @@ final class OpenCache {
   Future<ImageLocation?> checkedLocationOf(MediaEntry entry) async {
     final location = locationOf(entry);
     if (await storage.sizeOf(location) == entry.byteSize) return location;
-    await remove(entry);
+    await key(entry.id).delete();
     return null;
-  }
-
-  /// Deletes [entry], then its files.
-  Future<void> remove(MediaEntry entry) async {
-    entries.delete([entry.id]);
-    await storage.delete([entry.fileName]);
   }
 
   /// Marks the image [key] as used now. The last uses of a frame are
@@ -96,19 +88,22 @@ final class OpenCache {
 
   /// Stops the upkeep after its batch, writes the last uses, and releases
   /// the lease of the table.
-  Future<void> close() async {
+  Future<void> dispose() async {
     await upkeep.close();
     _writeLastUses();
-    _isClosed = true;
-    entries.close();
+    _isDisposed = true;
+    await entries.dispose();
   }
 
   void _writeLastUses() {
     if (_usedSinceLastWrite.isEmpty) return;
-    final keys = _usedSinceLastWrite.toSet().toList();
+    final keys = <MediaKey>[];
+    for (final key in _usedSinceLastWrite) {
+      if (!keys.contains(key)) keys.add(key);
+    }
     _usedSinceLastWrite.clear();
-    if (!_isClosed) {
-      entries.markUsed(keys: keys, at: clock.now().toUtc());
+    if (!_isDisposed) {
+      entries.keys(keys).markUsed(clock.now().toUtc());
     }
   }
 }

@@ -43,6 +43,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/cache_harness.dart';
+import '../support/entries_in_memory.dart';
 import '../support/eventually.dart';
 import '../support/ranged_image.dart';
 
@@ -81,9 +82,8 @@ final class _FullDisk implements ImageStorage {
       offset: offset,
       bytes: bytes.map((chunk) {
         written += chunk.length;
-        if (written > room) {
+        if (written > room)
           throw const FileSystemException('No space left on device', '', OSError('No space left on device', 28));
-        }
         return chunk;
       }),
     );
@@ -93,7 +93,7 @@ final class _FullDisk implements ImageStorage {
   Future<int?> partSizeOf(MediaFileName fileName) => _files.partSizeOf(fileName);
 
   @override
-  Future<void> deletePart(MediaFileName fileName) => _files.deletePart(fileName);
+  ImagePart part(MediaFileName fileName) => _files.part(fileName);
 
   @override
   Future<ui.ImmutableBuffer> read(ImageLocation location) => _files.read(location);
@@ -224,11 +224,11 @@ void main() {
     // Act
     await withClock(Clock.fixed(_start.add(const Duration(days: 1))), () async {
       await harness.cache.image(url: harness.server.url('/b.png'));
-      await eventually(condition: () => harness.entries.find(stale.id) == null);
+      await eventually(condition: () => harness.entries.key(stale.id).get() == null);
     });
 
     // Assert
-    expect(harness.entries.find(stale.id), isNull);
+    expect(harness.entries.key(stale.id).get(), isNull);
   });
 
   test('the purge leaves alone an expired image downloading again', () async {
@@ -260,7 +260,7 @@ void main() {
     await pumpEventQueue();
 
     // Assert
-    final row = harness.entries.find(MediaKey.of(url));
+    final row = harness.entries.key(MediaKey.of(url)).get();
     expect(row, isNotNull);
     expect(File((image.location as LocalImageFile).path).lengthSync(), 3000);
     expect(row?.byteSize, 3000);
@@ -290,14 +290,14 @@ void main() {
     // Act
     await withClock(Clock.fixed(_start.add(const Duration(minutes: 2))), () async {
       await harness.cache.image(url: harness.server.url('/c.png'));
-      await eventually(condition: () => harness.entries.count() == 2);
+      await eventually(condition: () => harness.entries.all.count() == 2);
     });
 
     // Assert
     final a = MediaKey.of(harness.server.url('/a.png'));
     final b = MediaKey.of(harness.server.url('/b.png'));
-    expect(harness.entries.find(a), isNotNull);
-    expect(harness.entries.find(b), isNull);
+    expect(harness.entries.key(a).get(), isNotNull);
+    expect(harness.entries.key(b).get(), isNull);
   });
 
   test('an image larger than the whole budget stays until the next '
@@ -323,7 +323,7 @@ void main() {
     // Assert
     expect(isKeptAfterItsDownload, isTrue);
     await eventually(condition: () => !File((a.location as LocalImageFile).path).existsSync());
-    expect(harness.entries.count(), 1);
+    expect(harness.entries.all.count(), 1);
   });
 
   test('a full disk fails with the code storage and leaves no partial '
@@ -338,7 +338,7 @@ void main() {
         isOwningClient: false,
         storage: (_) => _FullDisk(folder: harness.folder, room: 50000),
         encode: blurHashInBackground,
-        openEntries: MediaEntries.inMemory,
+        entriesFactory: entriesInMemory,
       ),
     );
     harness.server.route(
@@ -371,7 +371,7 @@ void main() {
 
     // Assert
     await expectLater(asking, _failsWith(NetworkImageErrorCode.storage));
-    expect(harness.entries.count(), 0);
+    expect(harness.entries.all.count(), 0);
   });
 
   test('clear while downloads run keeps the files of the rows they save', () async {
@@ -398,7 +398,7 @@ void main() {
     final image = await Future.wait(running);
 
     // Assert
-    expect(harness.entries.count(), 3);
+    expect(harness.entries.all.count(), 3);
     for (final image in image) {
       expect(File((image.location as LocalImageFile).path).existsSync(), isTrue);
     }
@@ -444,15 +444,15 @@ void main() {
     for (var i = 0; i < 5000; i++) {
       File('${harness.folder.path}/orphan_$i.png').writeAsBytesSync([1]);
     }
-    final watch = Stopwatch()..start();
+    final stopwatch = Stopwatch()..start();
 
     // Act
     harness.cache.peek(Uri.parse('https://example.com/a.png'));
     await eventually(condition: () => harness.fileNames.isEmpty, within: const Duration(seconds: 30));
-    watch.stop();
+    stopwatch.stop();
 
     // Assert
-    debugPrint('Orphan sweep of 5000 files: ${watch.elapsedMilliseconds} ms');
+    debugPrint('Orphan sweep of 5000 files: ${stopwatch.elapsedMilliseconds} ms');
     expect(harness.fileNames, isEmpty);
   });
 

@@ -60,7 +60,7 @@ void main() {
 
   test('a white square gives the hash of the reference algorithm', () {
     // Arrange
-    final pixels = _pixelsOf(width: 4, height: 4, color: (x, y) => [255, 255, 255]);
+    final pixels = _pixelsOf(width: 4, height: 4, color: (_, _) => [255, 255, 255]);
 
     // Act
     final hash = BlurHash.of(pixels);
@@ -157,7 +157,7 @@ void main() {
 
   test('decoding a flat color gives that color on average', () {
     // Arrange
-    final pixels = _pixelsOf(width: 32, height: 32, color: (x, y) => [40, 120, 200]);
+    final pixels = _pixelsOf(width: 32, height: 32, color: (_, _) => [40, 120, 200]);
     final hash = BlurHash.of(pixels);
 
     // Act
@@ -183,7 +183,7 @@ void main() {
     const hash = BlurHash('LEHV6nWB2yk8pyo0adR*.7kCMdnj');
 
     // Act
-    final again = BlurHash.of(hash.toPixels() ?? _pixelsOf(width: 1, height: 1, color: (x, y) => [0, 0, 0]));
+    final again = BlurHash.of(hash.toPixels() ?? _pixelsOf(width: 1, height: 1, color: (_, _) => [0, 0, 0]));
 
     // Assert
     expect(again.value[0], hash.value[0]);
@@ -208,7 +208,7 @@ void main() {
     const hashes = [BlurHash('00~~~~'), BlurHash('0~~~~~')];
 
     // Act
-    final pixels = [for (final hash in hashes) hash.toPixels()];
+    final pixels = hashes.map((hash) => hash.toPixels()).toList();
 
     // Assert
     expect(hashes.map((hash) => hash.isValid), everyElement(isFalse));
@@ -242,7 +242,7 @@ void main() {
           _pixelsOf(
             width: width,
             height: height,
-            color: (x, y) => [random.nextInt(256), random.nextInt(256), random.nextInt(256)],
+            color: (_, _) => [random.nextInt(256), random.nextInt(256), random.nextInt(256)],
           ),
         ),
       );

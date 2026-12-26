@@ -61,7 +61,7 @@ final class _DownloadOnDemandState extends State<DownloadOnDemand> {
       ),
       ValueListenableBuilder<ImageDownloadState>(
         valueListenable: _controller,
-        builder: (context, state, _) => switch (state) {
+        builder: (_, state, _) => switch (state) {
           ImageDownloadIdle() || ImageDownloadCancelled() => FilledButton.icon(
             onPressed: _controller.start,
             icon: const Icon(Icons.download),

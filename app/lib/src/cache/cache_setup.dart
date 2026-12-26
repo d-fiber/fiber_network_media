@@ -29,62 +29,60 @@
 
 import 'dart:async';
 
-import 'package:fiber_app_network_media/src/cache/open_cache.dart';
+import 'package:fiber_app_network_media/src/cache/ready_cache.dart';
 import 'package:fiber_app_network_media/src/cache/settled_future.dart';
 import 'package:fiber_app_network_media/src/errors/network_image_exception.dart';
 import 'package:meta/meta.dart';
 
-/// Opens the cache the first time an image is asked, and closes it.
+/// Sets the cache up the first time an image is asked, and disposes it.
 ///
-/// An app that shows no image never opens the table nor the folder. An
-/// opening that failed, as without a cache folder, is tried again by the
+/// An app that shows no image never reads the table nor the folder. A
+/// setup that failed, as without a cache folder, is tried again by the
 /// next image asked.
 @internal
-final class CacheOpening {
-  final Future<OpenCache> Function() _open;
-  Future<OpenCache>? _opening;
-  Future<void>? _openingSettled;
-  OpenCache? _opened;
-  bool _isClosed = false;
+final class CacheSetup {
+  final Future<ReadyCache> Function() _initialize;
+  Future<ReadyCache>? _initializing;
+  Future<void>? _setupSettled;
+  ReadyCache? _ready;
+  bool _isDisposed = false;
 
-  /// The opening that runs the open function given when first asked.
-  CacheOpening(this._open);
+  /// The setup that runs [_initialize] when first asked.
+  CacheSetup(this._initialize);
 
-  /// The cache when it is open already, `null` otherwise.
-  OpenCache? get opened => _opened;
+  /// The cache when it is set up already, `null` otherwise.
+  ReadyCache? get ready => _ready;
 
-  /// The open cache, opened now when it is not yet.
+  /// The cache once set up, set up now when it is not yet.
   ///
-  /// Fails with the code `notInitialized` once [close] was called.
-  Future<OpenCache> ready() {
-    if (_isClosed) {
-      return Future<OpenCache>.error(const NetworkImageException.notInitialized());
-    }
-    return _opening ?? _start();
+  /// Fails with the code `notInitialized` once [dispose] was called.
+  Future<ReadyCache> cache() {
+    if (_isDisposed) return Future<ReadyCache>.error(const NetworkImageException.notInitialized());
+    return _initializing ?? _start();
   }
 
-  /// Refuses every [ready] from now on, as the cache starts closing.
-  void refuse() => _isClosed = true;
+  /// Refuses every [cache] from now on, as the cache starts its disposal.
+  void refuse() => _isDisposed = true;
 
-  /// Refuses every [ready], waits for an opening that runs, then closes
-  /// the open cache.
-  Future<void> close() async {
+  /// Refuses every [cache], waits for a setup that runs, then disposes the
+  /// cache that is set up.
+  Future<void> dispose() async {
     refuse();
-    await _openingSettled;
-    final opened = _opened;
-    _opened = null;
-    await opened?.close();
+    await _setupSettled;
+    final ready = _ready;
+    _ready = null;
+    await ready?.dispose();
   }
 
-  Future<OpenCache> _start() {
-    final opening = _opening = _open().then(
-      (opened) => _opened = opened,
+  Future<ReadyCache> _start() {
+    final initializing = _initializing = _initialize().then(
+      (ready) => _ready = ready,
       onError: (Object error, StackTrace stackTrace) {
-        _opening = null;
+        _initializing = null;
         Error.throwWithStackTrace(error, stackTrace);
       },
     );
-    _openingSettled = opening.settled;
-    return opening;
+    _setupSettled = initializing.settled;
+    return initializing;
   }
 }

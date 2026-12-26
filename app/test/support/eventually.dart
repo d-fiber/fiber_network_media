@@ -32,9 +32,7 @@
 Future<void> eventually({required bool Function() condition, Duration within = const Duration(seconds: 5)}) async {
   final deadline = DateTime.now().add(within);
   while (!condition()) {
-    if (DateTime.now().isAfter(deadline)) {
-      throw StateError('The condition still did not hold after $within.');
-    }
+    if (DateTime.now().isAfter(deadline)) throw StateError('The condition still did not hold after $within.');
     await Future<void>.delayed(const Duration(milliseconds: 5));
   }
 }

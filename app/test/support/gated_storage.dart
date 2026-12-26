@@ -97,7 +97,7 @@ final class GatedStorage implements ImageStorage {
   Future<int?> partSizeOf(MediaFileName fileName) => _files.partSizeOf(fileName);
 
   @override
-  Future<void> deletePart(MediaFileName fileName) => _files.deletePart(fileName);
+  ImagePart part(MediaFileName fileName) => _files.part(fileName);
 
   @override
   Future<ui.ImmutableBuffer> read(ImageLocation location) => _files.read(location);

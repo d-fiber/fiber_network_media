@@ -32,10 +32,10 @@ import 'dart:io';
 import 'package:fiber_app_network_media/fiber_app_network_media.dart';
 import 'package:fiber_app_network_media/src/cache/cache_environment.dart';
 import 'package:fiber_app_network_media/src/image/background_blur_hash.dart';
-import 'package:fiber_network_media/fiber_network_media.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/cache_harness.dart';
+import '../../support/entries_in_memory.dart';
 import '../../support/gated_storage.dart';
 import '../../support/test_images.dart';
 
@@ -49,7 +49,7 @@ Future<GatedStorage> _restartGated(CacheHarness harness) async {
       isOwningClient: false,
       storage: (_) => storage,
       encode: blurHashInBackground,
-      openEntries: MediaEntries.inMemory,
+      entriesFactory: entriesInMemory,
     ),
   );
   return storage;

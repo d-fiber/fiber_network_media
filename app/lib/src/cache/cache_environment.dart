@@ -36,8 +36,9 @@ import 'package:fiber_network_media/caching.dart';
 import 'package:http/http.dart' as http;
 import 'package:meta/meta.dart';
 
-/// Opens the entries of the cache, a lease of the shared database.
-typedef OpenImageEntries = Future<MediaCacheEntries> Function();
+/// Builds the entries of the cache and sets them up, a lease of the shared
+/// database.
+typedef ImageEntriesFactory = Future<MediaCacheEntries> Function();
 
 /// Makes the storage of the cache, given the client that downloads its
 /// images, which a browser uses to read an image again.
@@ -63,8 +64,8 @@ final class CacheEnvironment {
   /// Computes a blurhash away from the UI isolate.
   final BlurHashEncoder encode;
 
-  /// Opens the entries of the images.
-  final OpenImageEntries openEntries;
+  /// Builds and sets up the entries of the images.
+  final ImageEntriesFactory entriesFactory;
 
   /// The environment of these doubles.
   const CacheEnvironment({
@@ -72,7 +73,7 @@ final class CacheEnvironment {
     required this.isOwningClient,
     required this.storage,
     required this.encode,
-    required this.openEntries,
+    required this.entriesFactory,
   });
 
   /// The environment of the system the app runs on: files in the cache
@@ -83,6 +84,13 @@ final class CacheEnvironment {
     isOwningClient: true,
     storage: systemImageStorage,
     encode: blurHashInBackground,
-    openEntries: openMediaCache,
+    entriesFactory: _deviceEntries,
   );
+
+  /// The entries of the images in the shared encrypted database, set up.
+  static Future<MediaCacheEntries> _deviceEntries() async {
+    final entries = MediaCacheEntries();
+    await entries.initialize();
+    return entries;
+  }
 }

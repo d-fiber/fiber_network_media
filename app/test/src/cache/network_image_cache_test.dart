@@ -229,7 +229,7 @@ void main() {
     // Assert
     await expectLater(waiting, _failsWith(NetworkImageErrorCode.cancelled));
     await eventually(condition: () => harness.fileNames.isEmpty);
-    expect(harness.entries.count(), 0);
+    expect(harness.entries.all.count(), 0);
   });
 
   test('a download goes on while another caller still waits', () async {
@@ -268,7 +268,7 @@ void main() {
     // Assert
     await expectLater(asking, _failsWith(NetworkImageErrorCode.undecodable));
     expect(harness.fileNames, isEmpty);
-    expect(harness.entries.count(), 0);
+    expect(harness.entries.all.count(), 0);
   });
 
   test('a missing image fails with its status and is not kept', () async {
@@ -280,7 +280,7 @@ void main() {
 
     // Assert
     await expectLater(asking, _failsWith(NetworkImageErrorCode.httpStatus));
-    expect(harness.entries.count(), 0);
+    expect(harness.entries.all.count(), 0);
   });
 
   test('a row whose file was deleted downloads the image again', () async {
@@ -346,8 +346,8 @@ void main() {
     });
 
     // Assert
-    expect(harness.entries.count(), 1);
-    expect(harness.entries.find(MediaKey.of(harness.server.url('/b.png'))), isNotNull);
+    expect(harness.entries.all.count(), 1);
+    expect(harness.entries.key(MediaKey.of(harness.server.url('/b.png'))).get(), isNotNull);
   });
 
   test('past the size, the images used least recently are deleted', () async {
@@ -365,12 +365,12 @@ void main() {
     // Act
     await withClock(Clock.fixed(_start.add(const Duration(minutes: 3))), () async {
       await harness.cache.image(url: url('c'));
-      await eventually(condition: () => harness.entries.count() == 2 && harness.fileNames.length == 2);
+      await eventually(condition: () => harness.entries.all.count() == 2 && harness.fileNames.length == 2);
     });
 
     // Assert
-    expect(harness.entries.find(MediaKey.of(url('b'))), isNull);
-    expect(harness.entries.find(MediaKey.of(url('a'))), isNotNull);
+    expect(harness.entries.key(MediaKey.of(url('b'))).get(), isNull);
+    expect(harness.entries.key(MediaKey.of(url('a'))).get(), isNotNull);
     expect(harness.fileNames, hasLength(2));
   });
 
@@ -447,12 +447,12 @@ void main() {
 
     // Act
     await harness.cache.remove(harness.server.url('/a.png'));
-    final afterRemove = harness.entries.count();
+    final afterRemove = harness.entries.all.count();
     await harness.cache.clear();
 
     // Assert
     expect(afterRemove, 1);
-    expect(harness.entries.count(), 0);
+    expect(harness.entries.all.count(), 0);
     expect(harness.fileNames, isEmpty);
   });
 
@@ -538,12 +538,7 @@ void main() {
   test('dispose stops the downloads and their callers are cancelled', () async {
     // Arrange
     final harness = await CacheHarness.start();
-    harness.server.route(
-      path: '/slow.png',
-      route: (request) async {
-        await Future<void>.delayed(const Duration(seconds: 3));
-      },
-    );
+    harness.server.route(path: '/slow.png', route: (_) => Future<void>.delayed(const Duration(seconds: 3)));
     final asking = harness.cache.image(url: harness.server.url('/slow.png'));
     await eventually(condition: () => harness.server.requests.isNotEmpty);
 

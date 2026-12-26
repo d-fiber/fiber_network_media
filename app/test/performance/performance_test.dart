@@ -60,7 +60,7 @@ Future<ImageInfo> _firstFrameOf(ImageProvider<Object> provider) {
   final frame = Completer<ImageInfo>();
   provider
       .resolve(ImageConfiguration.empty)
-      .addListener(ImageStreamListener((info, isSynchronous) => frame.complete(info), onError: frame.completeError));
+      .addListener(ImageStreamListener((info, _) => frame.complete(info), onError: frame.completeError));
   return frame.future;
 }
 
@@ -79,10 +79,10 @@ void main() {
     // Act
     for (var i = 0; i < 20; i++) {
       PaintingBinding.instance.imageCache.clear();
-      final watch = Stopwatch()..start();
+      final stopwatch = Stopwatch()..start();
       final info = await _firstFrameOf(CachedImageProvider(url: url));
-      watch.stop();
-      times.add(watch.elapsedMicroseconds);
+      stopwatch.stop();
+      times.add(stopwatch.elapsedMicroseconds);
       info.dispose();
     }
 
@@ -130,7 +130,7 @@ void main() {
     // Arrange
     final harness = await CacheHarness.start();
     final start = DateTime.utc(2026);
-    harness.entries.saveAll([
+    harness.entries.all.save([
       for (var i = 0; i < 10000; i++)
         MediaEntry(
           id: MediaKey('$i'.padLeft(64, '0')),
@@ -143,17 +143,17 @@ void main() {
         ),
     ]);
     final entries = harness.entries;
-    final watch = Stopwatch()..start();
+    final stopwatch = Stopwatch()..start();
 
     // Act
-    final rows = entries.expired(now: start.add(const Duration(days: 1)), limit: 500);
-    entries.delete([for (final row in rows) row.id]);
-    watch.stop();
+    final rows = entries.all.expired(now: start.add(const Duration(days: 1)), limit: 500);
+    entries.keys(rows.map((row) => row.id).toList());
+    stopwatch.stop();
 
     // Assert
-    debugPrint('One batch of the purge, 500 of 10000 rows: ${watch.elapsedMicroseconds / 1000} ms');
+    debugPrint('One batch of the purge, 500 of 10000 rows: ${stopwatch.elapsedMicroseconds / 1000} ms');
     expect(rows, hasLength(500));
-    expect(harness.entries.count(), 9500);
+    expect(harness.entries.all.count(), 9500);
   });
 
   testWidgets('fifty downloads at once finish a few at a time, never all in one frame', (tester) async {
@@ -188,13 +188,13 @@ void main() {
         ),
       ),
     );
-    while (harness.entries.count() < 51) {
-      final before = harness.entries.count();
+    while (harness.entries.all.count() < 51) {
+      final before = harness.entries.all.count();
       final window = Stopwatch()..start();
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 4)));
       window.stop();
       await tester.pump(const Duration(milliseconds: 16));
-      finished.add(harness.entries.count() - before);
+      finished.add(harness.entries.all.count() - before);
       bounds.add(slots * (window.elapsed.inMicroseconds ~/ shortestRoute.inMicroseconds + 1));
     }
 

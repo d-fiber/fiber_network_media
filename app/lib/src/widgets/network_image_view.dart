@@ -249,7 +249,7 @@ final class _FadingImage extends StatelessWidget {
     fit: widget.fit,
     semanticLabel: widget.semanticLabel,
     gaplessPlayback: true,
-    frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+    frameBuilder: (_, child, frame, wasSynchronouslyLoaded) {
       if (wasSynchronouslyLoaded) return child;
       return AnimatedOpacity(
         opacity: frame == null ? 0 : 1,
@@ -258,7 +258,7 @@ final class _FadingImage extends StatelessWidget {
         child: child,
       );
     },
-    errorBuilder: (context, error, stackTrace) => switch (error) {
+    errorBuilder: (context, error, _) => switch (error) {
       final NetworkImageException error => widget.errorBuilder?.call(context, error) ?? const SizedBox.shrink(),
       _ => const SizedBox.shrink(),
     },

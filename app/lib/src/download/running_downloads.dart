@@ -89,12 +89,23 @@ final class RunningDownloads {
     return _downloads[request.key] = download;
   }
 
-  /// Stops every download, and completes once each one ended.
-  Future<void> stopAll() async {
-    final downloads = _downloads.values.toList();
-    for (final download in downloads) {
+  /// Every download that runs now: `all.stop()` stops them.
+  RunningDownloadSelection get all => RunningDownloadSelection(_downloads.values.toList());
+}
+
+/// Downloads that run, chosen by `RunningDownloads.all`.
+@internal
+final class RunningDownloadSelection {
+  final List<ImageDownload> _downloads;
+
+  /// The selection of [_downloads].
+  const RunningDownloadSelection(this._downloads);
+
+  /// Stops the selected downloads, and completes once each one ended.
+  Future<void> stop() async {
+    for (final download in _downloads) {
       download.abort();
     }
-    await Future.wait([for (final download in downloads) download.settled]);
+    await Future.wait(_downloads.map((download) => download.settled).toList());
   }
 }

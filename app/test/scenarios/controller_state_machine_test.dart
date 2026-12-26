@@ -42,6 +42,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/cache_harness.dart';
+import '../support/entries_in_memory.dart';
 import '../support/eventually.dart';
 import '../support/ranged_image.dart';
 import '../support/state_log.dart';
@@ -77,10 +78,10 @@ final class _GatedPartDeletions implements ImageStorage {
   void releaseDeletions() => _deletions.complete();
 
   @override
-  Future<void> deletePart(MediaFileName fileName) async {
+  ImagePart part(MediaFileName fileName) => ImagePart(() async {
     await _deletions.future;
-    await _files.deletePart(fileName);
-  }
+    await _files.part(fileName).delete();
+  });
 
   @override
   Future<void> prepare() => _files.prepare();
@@ -130,7 +131,7 @@ Future<_GatedPartDeletions> _restartGated(CacheHarness harness) async {
       isOwningClient: false,
       storage: (_) => storage,
       encode: blurHashInBackground,
-      openEntries: MediaEntries.inMemory,
+      entriesFactory: entriesInMemory,
     ),
   );
   return storage;
@@ -515,7 +516,7 @@ void main() {
       await controller.lookUp(),
     ], everyElement(isFalse));
     expect(log.states, isEmpty);
-    expect(harness.entries.count(), 0);
+    expect(harness.entries.all.count(), 0);
   });
 
   test('a controller disposed while paused deletes the bytes kept', () async {

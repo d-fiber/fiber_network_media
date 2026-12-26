@@ -165,7 +165,7 @@ void main() {
 
     // Assert
     await pumpUntil(tester: tester, condition: () => isPainted<CachedImageProvider>(tester));
-    await pumpUntil(tester: tester, condition: () => harness.entries.count() == 1 && harness.fileNames.length == 1);
+    await pumpUntil(tester: tester, condition: () => harness.entries.all.count() == 1 && harness.fileNames.length == 1);
     await wait(tester: tester, duration: const Duration(milliseconds: 100));
     expect(harness.fileNames, hasLength(1));
   });
@@ -215,7 +215,7 @@ void main() {
               controller: controller,
               width: 10,
               height: 10,
-              errorBuilder: (context, error) => Text('second ${error.code.name}'),
+              errorBuilder: (_, error) => Text('second ${error.code.name}'),
             ),
           ],
         ),
@@ -357,7 +357,7 @@ void main() {
           width: 64,
           height: 48,
           placeholder: Builder(
-            builder: (context) {
+            builder: (_) {
               builds++;
               return const SizedBox.expand();
             },
@@ -419,7 +419,7 @@ void main() {
           controller: controller,
           width: 64,
           height: 48,
-          errorBuilder: (context, error) => Text('${error.statusCode}'),
+          errorBuilder: (_, error) => Text('${error.statusCode}'),
         ),
       ),
     );
@@ -450,7 +450,7 @@ void main() {
             NetworkImageView(url: url, controller: controller, isStartedAutomatically: false, width: 160, height: 90),
             ValueListenableBuilder<ImageDownloadState>(
               valueListenable: controller,
-              builder: (context, state, _) => Text(switch (state) {
+              builder: (_, state, _) => Text(switch (state) {
                 ImageDownloadIdle() => 'download',
                 ImageDownloadRunning(:final progress) => '${((progress.fraction ?? 0) * 100).round()} %',
                 ImageDownloadCompleted() => 'done',
@@ -530,7 +530,7 @@ void main() {
           controller: scroll,
           itemCount: 200,
           itemExtent: 60,
-          itemBuilder: (context, i) => NetworkImageView(url: harness.server.url('/$i.png'), width: 80, height: 60),
+          itemBuilder: (_, i) => NetworkImageView(url: harness.server.url('/$i.png'), width: 80, height: 60),
         ),
       ),
     );
@@ -549,7 +549,7 @@ void main() {
 
     // Assert
     final asked = harness.server.requests.length;
-    final kept = harness.entries.count();
+    final kept = harness.entries.all.count();
     debugPrint(
       '200 images scrolled in 40 jumps: $asked requests, $kept kept, '
       'at most ${mounted.reduce(max)} rows built, $rowsOnScreen on the screen',

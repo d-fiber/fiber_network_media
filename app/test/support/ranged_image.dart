@@ -132,9 +132,7 @@ final class RangedImage {
 
   int? _startOf({required String? range, required String? ifRange}) {
     if (range == null || !isHonoringRange) return null;
-    if (isCheckingIfRange && ifRange != null && ifRange != etag && ifRange != lastModified) {
-      return null;
-    }
+    if (isCheckingIfRange && ifRange != null && ifRange != etag && ifRange != lastModified) return null;
     final match = RegExp(r'^bytes=(\d+)-$').firstMatch(range);
     return int.tryParse(match?.group(1) ?? '');
   }

@@ -105,7 +105,7 @@ final class FileImageStorage implements ImageStorage {
   Future<int?> partSizeOf(MediaFileName fileName) => _files.partSizeOf(fileName);
 
   @override
-  Future<void> deletePart(MediaFileName fileName) => _files.deletePart(fileName);
+  ImagePart part(MediaFileName fileName) => ImagePart(() => _files.deletePart(fileName));
 
   @override
   Future<ui.ImmutableBuffer> read(ImageLocation location) => switch (location) {

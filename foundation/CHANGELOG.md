@@ -40,7 +40,7 @@
 * `key(key)` and `url(url)` give a `KeySelection` of `fiber_database`: `get`, `require`, `stream`, `count`, `exists` and `delete`.
 * `stream()` of any selection gives its entries now, then again after each write that changes them.
 * `package:fiber_network_media/fiber_network_media.dart` and `package:fiber_network_media/caching.dart` export `Observable` and `NotInitializedError` of `fiber_observable`.
-* Requires `fiber_database` 3.0.0 and `fiber_observable` 4.0.0, their latest versions.
+* Requires `fiber_database` 3.1.0 and `fiber_observable` 4.0.0, their latest versions. The generated tables ignore only the lints, with `// ignore_for_file: type=lint`.
 
 ## 2.0.2
 

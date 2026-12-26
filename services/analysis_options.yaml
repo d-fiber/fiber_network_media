@@ -3,7 +3,6 @@ formatter:
   page_width: 120
 analyzer:
   exclude:
-    - "**/*.g.dart"
     - build/**
   language:
     strict-casts: true
@@ -12,6 +11,15 @@ analyzer:
   errors:
     avoid_types_on_closure_parameters: warning
     included_file_warning: ignore
+plugins:
+  fiber_lint:
+    version: ^1.6.1
+    diagnostics:
+      no_watch_word: true
+      no_scoped_verb: true
+      root_selectors: true
+      initialized_flag: true
+      no_open_word: true
 linter:
   rules:
     curly_braces_in_flow_control_structures: false

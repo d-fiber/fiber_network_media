@@ -41,16 +41,17 @@ void main() {
   late StorageSettings settings;
 
   setUp(() async {
-    seed = await MediaSeed.open(_now);
+    seed = MediaSeed(_now);
+    await seed.initialize();
     settings = StorageSettings(store: seed.store, maxBytes: 100);
   });
 
-  tearDown(() => seed.close());
+  tearDown(() => seed.dispose());
 
   test('the room is counted kind by kind', () async {
-    await seed.keep('a.png', kind: MediaKind.image, byteSize: 10);
-    await seed.keep('b.png', kind: MediaKind.image, byteSize: 20);
-    await seed.keep('c.mp4', kind: MediaKind.video, byteSize: 50);
+    await seed.keep(path: 'a.png', kind: MediaKind.image, byteSize: 10);
+    await seed.keep(path: 'b.png', kind: MediaKind.image, byteSize: 20);
+    await seed.keep(path: 'c.mp4', kind: MediaKind.video, byteSize: 50);
 
     final usage = settings.usage();
 
@@ -62,9 +63,9 @@ void main() {
   });
 
   test('the largest media come first', () async {
-    await seed.keep('small.png', kind: MediaKind.image, byteSize: 5);
-    await seed.keep('large.mp4', kind: MediaKind.video, byteSize: 60);
-    await seed.keep('medium.png', kind: MediaKind.image, byteSize: 30);
+    await seed.keep(path: 'small.png', kind: MediaKind.image, byteSize: 5);
+    await seed.keep(path: 'large.mp4', kind: MediaKind.video, byteSize: 60);
+    await seed.keep(path: 'medium.png', kind: MediaKind.image, byteSize: 30);
 
     final largest = settings.largest(count: 2);
 
@@ -72,13 +73,13 @@ void main() {
   });
 
   test('clearing a kind deletes its files and tells the app', () async {
-    final image = await seed.keep('a.png', kind: MediaKind.image, byteSize: 10);
-    final video = await seed.keep('c.mp4', kind: MediaKind.video, byteSize: 50);
+    final image = await seed.keep(path: 'a.png', kind: MediaKind.image, byteSize: 10);
+    final video = await seed.keep(path: 'c.mp4', kind: MediaKind.video, byteSize: 50);
     final told = <Uri>[];
     final removals = mediaRemovals.listen((removal) => told.addAll(removal.urlsOf(MediaKind.image)));
     addTearDown(removals.cancel);
 
-    await settings.clear(MediaKind.image);
+    await settings.clear(kind: MediaKind.image);
 
     expect(told, [image]);
     expect(await seed.hasFile(url: image, kind: MediaKind.image), isFalse);
@@ -86,10 +87,10 @@ void main() {
   });
 
   test('trimming deletes the expired, the unused, then the oldest', () async {
-    await seed.keep('expired.png', kind: MediaKind.image, byteSize: 10, expiresIn: const Duration(days: -1));
-    await seed.keep('forgotten.mp4', kind: MediaKind.video, byteSize: 10, shownAgo: const Duration(days: 40));
-    await seed.keep('old.png', kind: MediaKind.image, byteSize: 60, shownAgo: const Duration(days: 2));
-    await seed.keep('new.png', kind: MediaKind.image, byteSize: 60);
+    await seed.keep(path: 'expired.png', kind: MediaKind.image, byteSize: 10, expiresIn: const Duration(days: -1));
+    await seed.keep(path: 'forgotten.mp4', kind: MediaKind.video, byteSize: 10, shownAgo: const Duration(days: 40));
+    await seed.keep(path: 'old.png', kind: MediaKind.image, byteSize: 60, shownAgo: const Duration(days: 2));
+    await seed.keep(path: 'new.png', kind: MediaKind.image, byteSize: 60);
 
     await withClock(Clock.fixed(_now), settings.trim);
 
@@ -97,8 +98,8 @@ void main() {
   });
 
   test('removing one medium keeps the others', () async {
-    final kept = await seed.keep('a.png', kind: MediaKind.image, byteSize: 10);
-    final removed = await seed.keep('b.png', kind: MediaKind.image, byteSize: 10);
+    final kept = await seed.keep(path: 'a.png', kind: MediaKind.image, byteSize: 10);
+    final removed = await seed.keep(path: 'b.png', kind: MediaKind.image, byteSize: 10);
 
     await settings.remove(removed);
 

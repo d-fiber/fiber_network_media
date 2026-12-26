@@ -66,7 +66,7 @@ final class _StoragePageState extends State<StoragePage> {
               trailing: IconButton(
                 tooltip: 'Clear ${usage.kind.name}',
                 icon: const Icon(Icons.delete_outline),
-                onPressed: _isBusy ? null : () => _run(() => settings.clear(usage.kind)),
+                onPressed: _isBusy ? null : () => _run(() => settings.clear(kind: usage.kind)),
               ),
             ),
           const Divider(),
@@ -84,7 +84,7 @@ final class _StoragePageState extends State<StoragePage> {
             alignment: MainAxisAlignment.center,
             children: [
               OutlinedButton(onPressed: _isBusy ? null : () => _run(settings.trim), child: const Text('Trim')),
-              FilledButton(onPressed: _isBusy ? null : () => _run(settings.clearAll), child: const Text('Clear all')),
+              FilledButton(onPressed: _isBusy ? null : () => _run(settings.clear), child: const Text('Clear all')),
             ],
           ),
         ],

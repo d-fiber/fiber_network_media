@@ -32,14 +32,16 @@ flutter pub add fiber_services_network_media
 import 'package:fiber_services_network_media/fiber_services_network_media.dart';
 
 Future<void> main() async {
-  final store = await NetworkMediaStore.open();
+  final store = NetworkMediaStore();
+  await store.initialize();
   try {
     for (final usage in store.usage()) {
       print('${usage.kind.name}: ${usage.count} files, ${usage.bytes} bytes');
     }
-    await store.clear(kind: MediaKind.image);
+    await store.kind(MediaKind.image).delete();
+    await store.olderThan(age: const Duration(days: 30)).delete();
   } finally {
-    store.close();
+    await store.dispose();
   }
 }
 ```

@@ -31,6 +31,7 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:fiber_app_network_media/src/cache/cache_upkeep.dart';
+import 'package:fiber_app_network_media/src/cache/distinct_keys.dart';
 import 'package:fiber_app_network_media/src/cache/image_entry_at_key.dart';
 import 'package:fiber_app_network_media/src/image/image_location.dart';
 import 'package:fiber_app_network_media/src/storage/image_storage.dart';
@@ -97,10 +98,7 @@ final class ReadyCache {
 
   void _writeLastUses() {
     if (_usedSinceLastWrite.isEmpty) return;
-    final keys = <MediaKey>[];
-    for (final key in _usedSinceLastWrite) {
-      if (!keys.contains(key)) keys.add(key);
-    }
+    final keys = distinctKeys(_usedSinceLastWrite);
     _usedSinceLastWrite.clear();
     if (!_isDisposed) {
       entries.keys(keys).markUsed(clock.now().toUtc());

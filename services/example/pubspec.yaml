@@ -2,14 +2,13 @@ name: fiber_services_network_media_example
 description: The storage settings of an app, read and cleared by fiber_services_network_media.
 publish_to: none
 
-resolution: workspace
-
 environment:
   sdk: ">=3.13.0 <4.0.0"
   flutter: ">=3.47.0"
 
 dependencies:
-  fiber_services_network_media: ^1.1.1
+  fiber_services_network_media:
+    path: ..
   flutter:
     sdk: flutter
   material_ui: ^1.14.0

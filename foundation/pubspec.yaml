@@ -16,11 +16,8 @@ dependencies:
   fiber_database:
     git:
       url: https://github.com/d-fiber/fiber_database.git
-      ref: 1c95c34d7c43c5b2fee620c5c6e7384faba45f1f
-  fiber_observable:
-    git:
-      url: https://github.com/d-fiber/fiber_observable.git
-      ref: 0171ec18a00c632c3e324b3e048e469b9566d58d
+      ref: 72e51123895884605a942ee323679a5a1e8376ae
+  fiber_observable: ^4.0.0
   flutter:
     sdk: flutter
   meta: ^1.19.0

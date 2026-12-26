@@ -1,3 +1,7 @@
+## 2.2.1
+
+* The last uses of a frame are written once per image in one pass over the uses, where each use was checked against every key before it. A frame that draws the same few images thousands of times no longer slows its write down quadratically. The keys written and their order are unchanged.
+
 ## 2.2.0
 
 * Requires `fiber_network_media` 3.0.0, `fiber_observable` 4.0.0 and `fiber_parity` 3.0.0 or later, their latest versions. The public API of this package is unchanged.

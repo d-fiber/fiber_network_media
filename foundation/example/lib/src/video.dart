@@ -32,13 +32,9 @@ import 'package:flutter/foundation.dart';
 @immutable
 final class Video {
   final Uri url;
-
   final String title;
-
   final int width;
-
   final int height;
-
   final Duration duration;
 
   const Video({

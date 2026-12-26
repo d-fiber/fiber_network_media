@@ -35,8 +35,11 @@ import '../../support/entries.dart';
 void main() {
   late MediaEntries entries;
 
-  setUp(() async => entries = await MediaEntries.inMemory());
-  tearDown(() => entries.close());
+  setUp(() async {
+    entries = MediaEntries();
+    await entries.initialize(isInMemory: true);
+  });
+  tearDown(() => entries.dispose());
 
   group('each kind keeps its own facts', () {
     test('an image keeps its size and its blurhash', () {
@@ -50,7 +53,7 @@ void main() {
 
       // Act
       entries.save(image);
-      final read = entries.findByUrl(Uri.parse('https://example.com/cover.png'));
+      final read = entries.url(Uri.parse('https://example.com/cover.png')).get();
 
       // Assert
       expect(read?.kind, MediaKind.image);
@@ -74,7 +77,7 @@ void main() {
 
       // Act
       entries.save(video);
-      final read = entries.find(video.id);
+      final read = entries.key(video.id).get();
 
       // Assert
       expect(read?.kind, MediaKind.video);
@@ -97,7 +100,7 @@ void main() {
 
       // Act
       entries.save(audio);
-      final read = entries.find(audio.id);
+      final read = entries.key(audio.id).get();
 
       // Assert
       expect(read?.kind, MediaKind.audio);
@@ -117,7 +120,7 @@ void main() {
 
       // Act
       entries.save(document);
-      final read = entries.find(document.id);
+      final read = entries.key(document.id).get();
 
       // Assert
       expect(read?.kind, MediaKind.document);
@@ -134,7 +137,7 @@ void main() {
 
       // Act
       entries.save(other);
-      final read = entries.find(other.id);
+      final read = entries.key(other.id).get();
 
       // Assert
       expect(read?.kind, MediaKind.other);
@@ -145,7 +148,7 @@ void main() {
 
   test('the counts and the sizes are read per kind, and for all', () {
     // Arrange
-    entries.saveAll([
+    entries.all.save([
       entryOf(path: 'a.png', byteSize: 10),
       entryOf(path: 'b.png', byteSize: 20),
       entryOf(path: 'c.mp4', kind: MediaKind.video, byteSize: 1000),
@@ -156,11 +159,11 @@ void main() {
     final usage = entries.usage();
 
     // Assert
-    expect(entries.count(kind: MediaKind.image), 2);
-    expect(entries.count(), 4);
-    expect(entries.totalBytes(kind: MediaKind.image), 30);
-    expect(entries.totalBytes(kind: MediaKind.document), 0);
-    expect(entries.totalBytes(), 1330);
+    expect(entries.kind(MediaKind.image).count(), 2);
+    expect(entries.all.count(), 4);
+    expect(entries.kind(MediaKind.image).totalBytes(), 30);
+    expect(entries.kind(MediaKind.document).totalBytes(), 0);
+    expect(entries.all.totalBytes(), 1330);
     expect(usage, const [
       MediaUsage(kind: MediaKind.image, count: 2, bytes: 30),
       MediaUsage(kind: MediaKind.video, count: 1, bytes: 1000),
@@ -168,32 +171,32 @@ void main() {
     ]);
   });
 
-  test('a clear of one kind leaves the other kinds', () {
+  test('a delete of one kind leaves the other kinds', () {
     // Arrange
-    entries.saveAll([entryOf(path: 'a.png'), entryOf(path: 'c.mp4', kind: MediaKind.video)]);
+    entries.all.save([entryOf(path: 'a.png'), entryOf(path: 'c.mp4', kind: MediaKind.video)]);
 
     // Act
-    entries.clear(kind: MediaKind.image);
+    entries.kind(MediaKind.image).delete();
 
     // Assert
-    expect(entries.count(kind: MediaKind.image), 0);
-    expect(entries.count(kind: MediaKind.video), 1);
+    expect(entries.kind(MediaKind.image).count(), 0);
+    expect(entries.kind(MediaKind.video).count(), 1);
   });
 
-  test('a clear without kind deletes every entry', () {
+  test('a delete of all deletes every entry', () {
     // Arrange
-    entries.saveAll([entryOf(path: 'a.png'), entryOf(path: 'c.mp4', kind: MediaKind.video)]);
+    entries.all.save([entryOf(path: 'a.png'), entryOf(path: 'c.mp4', kind: MediaKind.video)]);
 
     // Act
-    entries.clear();
+    entries.all.delete();
 
     // Assert
-    expect(entries.count(), 0);
+    expect(entries.all.count(), 0);
   });
 
   test('the expired entries of a kind come the oldest expiry first', () {
     // Arrange
-    entries.saveAll([
+    entries.all.save([
       entryOf(path: 'late.png', expiresAfter: const Duration(days: 2)),
       entryOf(path: 'early.png', expiresAfter: const Duration(days: 1)),
       entryOf(path: 'clip.mp4', kind: MediaKind.video, expiresAfter: const Duration(hours: 1)),
@@ -202,42 +205,42 @@ void main() {
     final now = start.add(const Duration(days: 3));
 
     // Act
-    final images = entries.expired(now: now, limit: 10, kind: MediaKind.image);
-    final all = entries.expired(now: now, limit: 10);
+    final images = entries.kind(MediaKind.image).expired(now: now, limit: 10);
+    final all = entries.all.expired(now: now, limit: 10);
 
     // Assert
-    expect([for (final entry in images) entry.uri.path], ['/early.png', '/late.png']);
-    expect([for (final entry in all) entry.uri.path], ['/clip.mp4', '/early.png', '/late.png']);
+    expect(images.map((entry) => entry.uri.path).toList(), ['/early.png', '/late.png']);
+    expect(all.map((entry) => entry.uri.path).toList(), ['/clip.mp4', '/early.png', '/late.png']);
   });
 
   test('a use moves an entry to the end of the least recently used', () {
     // Arrange
     final a = entryOf(path: 'a.png');
     final b = entryOf(path: 'b.png', usedAfter: const Duration(hours: 1));
-    entries.saveAll([a, b]);
+    entries.all.save([a, b]);
 
     // Act
-    entries.markUsed(keys: [a.id], at: start.add(const Duration(hours: 2)));
+    entries.keys([a.id]).markUsed(start.add(const Duration(hours: 2)));
 
     // Assert
-    expect([for (final entry in entries.leastRecentlyUsed(limit: 10)) entry.id], [b.id, a.id]);
+    expect(entries.all.oldestUsed(10).map((entry) => entry.id).toList(), [b.id, a.id]);
   });
 
   test('the files of the entries are read by kind and by key', () {
     // Arrange
     final image = entryOf(path: 'a.png');
     final video = entryOf(path: 'c.mp4', kind: MediaKind.video);
-    entries.saveAll([image, video]);
+    entries.all.save([image, video]);
 
     // Act
-    final videoFiles = entries.fileNames(kind: MediaKind.video);
-    final ofKeys = entries.fileNamesOf([image.id, const MediaKey('missing')]);
+    final videoFiles = entries.kind(MediaKind.video).fileNames();
+    final ofKeys = entries.keys([image.id, const MediaKey('missing')]).fileNames();
 
     // Assert
     expect(videoFiles, [video.fileName]);
-    expect(entries.fileNames(), unorderedEquals([image.fileName, video.fileName]));
+    expect(entries.all.fileNames(), unorderedEquals([image.fileName, video.fileName]));
     expect(ofKeys, [image.fileName]);
-    expect(entries.fileNamesOf(const []), isEmpty);
+    expect(entries.keys(const []).fileNames(), isEmpty);
   });
 
   test('a delete skips the keys not there', () {
@@ -246,11 +249,155 @@ void main() {
     entries.save(image);
 
     // Act
-    entries
-      ..delete([image.id, const MediaKey('missing')])
-      ..delete(const []);
+    entries.keys([image.id, const MediaKey('missing')]).delete();
+    entries.keys(const []).delete();
 
     // Assert
-    expect(entries.find(image.id), isNull);
+    expect(entries.key(image.id).get(), isNull);
+  });
+  test('the expired entries of a kind are those of that kind alone', () {
+    // Arrange
+    entries.all.save([
+      entryOf(path: 'old.png', expiresAfter: const Duration(hours: 1)),
+      entryOf(path: 'old.mp4', kind: MediaKind.video, expiresAfter: const Duration(hours: 1)),
+    ]);
+
+    // Act
+    final videos = entries.kind(MediaKind.video).expired(now: start.add(const Duration(days: 1)), limit: 10);
+
+    // Assert
+    expect(videos.map((entry) => entry.uri.path).toList(), ['/old.mp4']);
+  });
+
+  test('the oldest used of a kind come the one used least recently first', () {
+    // Arrange
+    final later = entryOf(path: 'late.mp4', kind: MediaKind.video, usedAfter: const Duration(hours: 2));
+    final early = entryOf(path: 'early.mp4', kind: MediaKind.video, usedAfter: const Duration(hours: 1));
+    entries.all.save([later, early, entryOf(path: 'first.png')]);
+
+    // Act
+    final videos = entries.kind(MediaKind.video).oldestUsed(10);
+
+    // Assert
+    expect(videos.map((entry) => entry.id).toList(), [early.id, later.id]);
+  });
+
+  test('a mark of use of a kind leaves the other kinds', () {
+    // Arrange
+    final image = entryOf(path: 'a.png');
+    final video = entryOf(path: 'c.mp4', kind: MediaKind.video);
+    entries.all.save([image, video]);
+    final now = start.add(const Duration(days: 1));
+
+    // Act
+    entries.kind(MediaKind.video).markUsed(now);
+
+    // Assert
+    expect(entries.key(video.id).get()?.lastUsedAt, now);
+    expect(entries.key(image.id).get()?.lastUsedAt, start);
+  });
+
+  test('the entries of some keys are read, counted and checked by those keys alone', () {
+    // Arrange
+    final a = entryOf(path: 'a.png');
+    final b = entryOf(path: 'b.png');
+    entries.all.save([a, b]);
+
+    // Act
+    final selected = entries.keys([b.id, const MediaKey('missing')]);
+
+    // Assert
+    expect(selected.get().map((entry) => entry.id).toList(), [b.id]);
+    expect(selected.count(), 1);
+    expect(selected.exists(), isTrue);
+    expect(entries.keys(const []).exists(), isFalse);
+  });
+
+  test('a stream of a kind gives its entries now, then after each write', () async {
+    // Arrange
+    final image = entryOf(path: 'a.png');
+    final seen = <List<MediaEntry>>[];
+    final subscription = entries.kind(MediaKind.image).stream().listen(seen.add);
+    await pumpEventQueue();
+
+    // Act
+    entries.save(image);
+    await pumpEventQueue();
+    await subscription.cancel();
+
+    // Assert
+    expect(seen.map((list) => list.map((entry) => entry.id).toList()).toList(), [
+      <MediaKey>[],
+      [image.id],
+    ]);
+  });
+
+  test('the entry of a key is deleted through its key', () {
+    // Arrange
+    final image = entryOf(path: 'a.png');
+    entries.save(image);
+
+    // Act
+    entries.key(image.id).delete();
+
+    // Assert
+    expect(entries.url(image.uri).get(), isNull);
+  });
+
+  group('setup', () {
+    test('a read before initialize throws a NotInitializedError naming the entries', () {
+      // Arrange
+      final fresh = MediaEntries();
+
+      // Act
+      MediaEntrySelection read() => fresh.all;
+
+      // Assert
+      expect(read, throwsA(isA<NotInitializedError>().having((error) => error.name, 'name', 'MediaEntries')));
+      expect(fresh.isInitialized.value, isFalse);
+    });
+
+    test('isInitialized turns true once initialize completes, and false after dispose', () async {
+      // Arrange
+      final fresh = MediaEntries();
+
+      // Act
+      await fresh.initialize(isInMemory: true);
+      final isInitialized = fresh.isInitialized.value;
+      await fresh.dispose();
+
+      // Assert
+      expect(isInitialized, isTrue);
+      expect(fresh.isInitialized.value, isFalse);
+      expect(() => fresh.key(const MediaKey('a')), throwsA(isA<NotInitializedError>()));
+    });
+
+    test('initialize after dispose sets the entries up again', () async {
+      // Arrange
+      final fresh = MediaEntries();
+      await fresh.initialize(isInMemory: true);
+      await fresh.dispose();
+
+      // Act
+      await fresh.initialize(isInMemory: true);
+      fresh.save(entryOf(path: 'a.png'));
+
+      // Assert
+      expect(fresh.all.count(), 1);
+      await fresh.dispose();
+    });
+
+    test('the entries of a cache are built through the interface', () async {
+      // Arrange
+      final cache = MediaCacheEntries();
+
+      // Act
+      await cache.initialize(isInMemory: true);
+
+      // Assert
+      expect(cache, isA<MediaEntries>());
+      expect(cache.isInitialized.value, isTrue);
+      await cache.dispose();
+    });
   });
 }

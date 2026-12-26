@@ -44,7 +44,7 @@ void main() {
 
   /// Saves [stored] and writes a file of its size for each.
   Future<void> keep(List<MediaEntry> stored) async {
-    entries.saveAll(stored);
+    entries.all.save(stored);
     for (final entry in stored) {
       await files.write(fileName: entry.fileName, bytes: Stream<List<int>>.value(List<int>.filled(entry.byteSize, 0)));
     }
@@ -53,17 +53,18 @@ void main() {
   MediaEviction evictionOf([MediaKind? kind]) =>
       MediaEviction(entries: entries, files: files, kind: kind, isInUse: inUse.contains);
 
-  List<String> keptPaths() => [for (final entry in entries.leastRecentlyUsed(limit: 100)) entry.uri.path];
+  List<String> keptPaths() => entries.all.oldestUsed(100).map((entry) => entry.uri.path).toList();
 
   setUp(() async {
     folder = Directory.systemTemp.createTempSync('network_media_');
     files = MediaFiles(() async => folder);
     await files.prepare();
-    entries = await MediaEntries.inMemory();
+    entries = MediaEntries();
+    await entries.initialize(isInMemory: true);
     inUse.clear();
   });
   tearDown(() {
-    entries.close();
+    entries.dispose();
     folder.deleteSync(recursive: true);
   });
 
@@ -166,7 +167,7 @@ void main() {
 
     // Assert
     expect(eviction.isStopped, isTrue);
-    expect(entries.count(), 1);
+    expect(entries.all.count(), 1);
   });
 
   group('past a first batch of media in use', () {
@@ -179,15 +180,15 @@ void main() {
             usedAfter: Duration(seconds: index),
           ),
       ];
-      entries.saveAll(stored);
-      inUse.addAll([for (final entry in stored.take(MediaEviction.batchSize)) entry.id]);
+      entries.all.save(stored);
+      inUse.addAll(stored.take(MediaEviction.batchSize).map((entry) => entry.id).toList());
 
       // Act
       await evictionOf().keepUnder(maxBytes: MediaEviction.batchSize);
 
       // Assert
-      expect(entries.totalBytes(), MediaEviction.batchSize);
-      expect(entries.find(stored.last.id), isNull);
+      expect(entries.all.totalBytes(), MediaEviction.batchSize);
+      expect(entries.key(stored.last.id).get(), isNull);
     });
 
     test('the purge deletes the expired media after them', () async {
@@ -199,28 +200,28 @@ void main() {
             expiresAfter: Duration(seconds: index),
           ),
       ];
-      entries.saveAll(stored);
-      inUse.addAll([for (final entry in stored.take(MediaEviction.batchSize)) entry.id]);
+      entries.all.save(stored);
+      inUse.addAll(stored.take(MediaEviction.batchSize).map((entry) => entry.id).toList());
 
       // Act
       await withClock(Clock.fixed(start.add(const Duration(days: 1))), evictionOf().purgeExpired);
 
       // Assert
-      expect(entries.find(stored.last.id), isNull);
-      expect(entries.count(), MediaEviction.batchSize);
+      expect(entries.key(stored.last.id).get(), isNull);
+      expect(entries.all.count(), MediaEviction.batchSize);
     });
 
     test('the budget ends when every medium is in use', () async {
       // Arrange
       final stored = [for (var index = 0; index < 3; index++) entryOf(path: 'h$index.png', byteSize: 10)];
-      entries.saveAll(stored);
-      inUse.addAll([for (final entry in stored) entry.id]);
+      entries.all.save(stored);
+      inUse.addAll(stored.map((entry) => entry.id).toList());
 
       // Act
       await evictionOf().keepUnder(maxBytes: 0).timeout(const Duration(seconds: 5));
 
       // Assert
-      expect(entries.count(), 3);
+      expect(entries.all.count(), 3);
     });
   });
 }

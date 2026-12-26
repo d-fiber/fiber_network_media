@@ -1,3 +1,47 @@
+## 3.0.0
+
+### Breaking changes
+
+`MediaCacheEntries` and `MediaEntries` name their entries with a selector, then say what to do with them: `entries.key(key).get()`, `entries.kind(MediaKind.video).totalBytes()`, `entries.all.delete()`. `MediaEntries` is built with no I/O, set up with `initialize`, and exposes `isInitialized`. To migrate, replace each name of the left column by the one on its right:
+
+| Removed | Replacement |
+| --- | --- |
+| `await openMediaCache()` | `final entries = MediaCacheEntries(); await entries.initialize();` |
+| `await openMediaCacheInMemory()` | `final entries = MediaCacheEntries(); await entries.initialize(isInMemory: true);` |
+| `await MediaEntries.open()` | `final entries = MediaEntries(); await entries.initialize();` |
+| `await MediaEntries.inMemory()` | `final entries = MediaEntries(); await entries.initialize(isInMemory: true);` |
+| `entries.close()` | `await entries.dispose()` |
+| `entries.find(key)` | `entries.key(key).get()` |
+| `entries.findByUrl(url)` | `entries.url(url).get()` |
+| `entries.delete(keys)` | `entries.keys(keys).delete()` |
+| `entries.clear()` | `entries.all.delete()` |
+| `entries.clear(kind: kind)` | `entries.kind(kind).delete()` |
+| `entries.markUsed(keys: keys, at: at)` | `entries.keys(keys).markUsed(at)` |
+| `entries.expired(now: now, limit: limit)` | `entries.all.expired(now: now, limit: limit)` |
+| `entries.expired(now: now, limit: limit, kind: kind)` | `entries.kind(kind).expired(now: now, limit: limit)` |
+| `entries.leastRecentlyUsed(limit: limit)` | `entries.all.oldestUsed(limit)` |
+| `entries.leastRecentlyUsed(limit: limit, kind: kind)` | `entries.kind(kind).oldestUsed(limit)` |
+| `entries.totalBytes()` | `entries.all.totalBytes()` |
+| `entries.totalBytes(kind: kind)` | `entries.kind(kind).totalBytes()` |
+| `entries.count()` | `entries.all.count()` |
+| `entries.count(kind: kind)` | `entries.kind(kind).count()` |
+| `entries.fileNames()` | `entries.all.fileNames()` |
+| `entries.fileNames(kind: kind)` | `entries.kind(kind).fileNames()` |
+| `entries.fileNamesOf(keys)` | `entries.keys(keys).fileNames()` |
+| `entries.saveAll(list)` | `entries.all.save(list)` |
+
+* `MediaEntries()` and `MediaCacheEntries()` read nothing; `await entries.initialize()` brings the table up to date and takes its lease. `isInitialized` turns `true` once it completes and `false` after `dispose`. A second `initialize` returns at once, two at the same time share one setup, and `initialize` after `dispose` sets the entries up again. A selector used before `initialize` completes, or after `dispose`, throws a `NotInitializedError` naming `MediaEntries`.
+* Extras whose names repeat are stored as a JSON list of `[name, value]` pairs, so that each one comes back from the column as it was saved: `[tag: a, codec: avc1, tag: b]` used to come back as `[tag: b, codec: avc1]`. Extras of distinct names keep their JSON object, so the columns written by 2.x read as before. A column that holds other JSON throws a `FormatException` instead of a `TypeError`.
+* `markUsed`, `delete` and `save` throw when the table refuses the write. The table of the entries has no rule that refuses one, so no call that worked throws.
+
+### Features
+
+* `MediaEntrySelection`, what `keys(keys)` and `kind(kind)` give: `get`, `stream`, `count`, `exists`, `delete`, `markUsed(at)`, `totalBytes()`, `fileNames()`, `expired(now:, limit:)` and `oldestUsed(limit)`. `all` gives `AllMediaEntries`, which adds `save(list)`, in one transaction.
+* `key(key)` and `url(url)` give a `KeySelection` of `fiber_database`: `get`, `require`, `stream`, `count`, `exists` and `delete`.
+* `stream()` of any selection gives its entries now, then again after each write that changes them.
+* `package:fiber_network_media/fiber_network_media.dart` and `package:fiber_network_media/caching.dart` export `Observable` and `NotInitializedError` of `fiber_observable`.
+* Requires `fiber_database` 3.0.0 and `fiber_observable` 4.0.0, their latest versions.
+
 ## 2.0.2
 
 * `MediaFiles.write` runs two writes of one name one after the other, so the file holds the bytes of one of them instead of a mix of both.

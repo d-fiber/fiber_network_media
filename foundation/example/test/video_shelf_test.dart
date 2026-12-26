@@ -47,12 +47,12 @@ void main() {
   setUp(() async {
     folder = Directory.systemTemp.createTempSync('video_shelf_');
     files = MediaFiles(() async => folder);
-    shelf = VideoShelf(entries: await MediaEntries.inMemory(), files: files, maxBytes: 100);
-    await shelf.prepare();
+    shelf = VideoShelf(files: files, maxBytes: 100);
+    await shelf.initialize(isInMemory: true);
   });
 
   tearDown(() async {
-    await shelf.close();
+    await shelf.dispose();
     folder.deleteSync(recursive: true);
   });
 

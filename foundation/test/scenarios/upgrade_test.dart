@@ -31,6 +31,7 @@ import 'dart:io';
 
 import 'package:fiber_database/fiber_database.dart';
 import 'package:fiber_database/schema_history.dart';
+import 'package:fiber_database/testing.dart';
 import 'package:fiber_network_media/fiber_network_media.dart';
 import 'package:fiber_network_media/files.dart';
 import 'package:fiber_network_media/gen/database/schema.g.dart';
@@ -49,13 +50,15 @@ final class _PublishedModule extends DatabaseModule {
   ModuleName get name => NetworkMediaCacheTables.module.name;
 
   @override
-  List<DatabaseMigration> get migrations => [
-    for (final published in databaseHistory.versions.take(_published))
-      switch (published.step) {
-        SqlSchemaStep(:final statements) => DatabaseMigration.sql(statements),
-        _ => const DatabaseMigration.code(dropVideoEntries),
-      },
-  ];
+  List<DatabaseMigration> get migrations => databaseHistory.versions
+      .take(_published)
+      .map(
+        (published) => switch (published.step) {
+          SqlSchemaStep(:final statements) => DatabaseMigration.sql(statements),
+          _ => const DatabaseMigration.code(dropVideoEntries),
+        },
+      )
+      .toList();
 }
 
 final DateTime _now = DateTime.now().toUtc();
@@ -102,14 +105,19 @@ void main() {
       'facts', () async {
     // Arrange
     final image = Uri.parse('https://example.com/cover.png');
-    final lease = await ModuleDatabase.leaseInMemory(const _PublishedModule(2));
+    final lease = await Database.open(
+      module: const _PublishedModule(2),
+      database: inMemoryDatabase(),
+      keys: MemoryKeyStore(),
+    );
     addTearDown(lease.release);
     _storeRow(lease: lease, url: image, fileName: '${MediaKey.of(image).value}.png');
 
     // Act
-    final entries = await MediaEntries.inMemory();
-    addTearDown(entries.close);
-    final kept = entries.findByUrl(image);
+    final entries = MediaEntries();
+    await entries.initialize(isInMemory: true);
+    addTearDown(entries.dispose);
+    final kept = entries.url(image).get();
 
     // Assert
     expect(kept?.kind, MediaKind.image);
@@ -127,7 +135,11 @@ void main() {
     final image = Uri.parse('https://example.com/cover.png');
     final videoKey = MediaKey.of(video).value;
     final imageKey = MediaKey.of(image).value;
-    final lease = await ModuleDatabase.leaseInMemory(const _PublishedModule(1));
+    final lease = await Database.open(
+      module: const _PublishedModule(1),
+      database: inMemoryDatabase(),
+      keys: MemoryKeyStore(),
+    );
     addTearDown(lease.release);
     _storeRow(lease: lease, url: video, kind: 'video', fileName: '$videoKey.mp4');
     _storeRow(lease: lease, url: image, kind: 'image', fileName: '$imageKey.png');
@@ -140,13 +152,14 @@ void main() {
     await files.prepare();
 
     // Act
-    final entries = await MediaEntries.inMemory();
-    addTearDown(entries.close);
+    final entries = MediaEntries();
+    await entries.initialize(isInMemory: true);
+    addTearDown(entries.dispose);
     await MediaEviction(entries: entries, files: files, kind: MediaKind.image, isInUse: (_) => false).sweepOrphans();
 
     // Assert
     expect(await files.fileNames(), [MediaFileName('$imageKey.png')]);
-    expect(entries.find(MediaKey(videoKey)), isNull);
-    expect(entries.find(MediaKey(imageKey))?.kind, MediaKind.image);
+    expect(entries.key(MediaKey(videoKey)).get(), isNull);
+    expect(entries.key(MediaKey(imageKey)).get()?.kind, MediaKind.image);
   });
 }

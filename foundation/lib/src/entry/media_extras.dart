@@ -124,13 +124,11 @@ final class MediaExtrasConverter extends ColumnConverter<MediaExtras, String> {
 
   @override
   String toSql(MediaExtras value) {
-    final names = {for (final extra in value.values) extra.name};
-    if (names.length == value.values.length) {
-      return jsonEncode({for (final extra in value.values) extra.name: extra.value});
-    }
-    return jsonEncode([
-      for (final extra in value.values) [extra.name, extra.value],
-    ]);
+    final names = value.values.map((extra) => extra.name).toList();
+    final isEveryNameUnique = names.every((name) => names.indexOf(name) == names.lastIndexOf(name));
+    return isEveryNameUnique
+        ? jsonEncode({for (final extra in value.values) extra.name: extra.value})
+        : jsonEncode(value.values.map((extra) => [extra.name, extra.value]).toList());
   }
 
   /// Reads the facts [value] holds, written as a JSON object or as a JSON
@@ -139,14 +137,14 @@ final class MediaExtrasConverter extends ColumnConverter<MediaExtras, String> {
   /// Throws a [FormatException] for any other JSON.
   @override
   MediaExtras fromSql(String value) => switch (jsonDecode(value)) {
-    final Map<String, Object?> names => MediaExtras([
-      for (final MapEntry(:key, value: stored) in names.entries) MediaExtra(name: key, value: '$stored'),
-    ]),
-    final List<Object?> pairs => MediaExtras([for (final pair in pairs) _extraOf(pair, value)]),
+    final Map<String, Object?> names => MediaExtras(
+      names.entries.map((entry) => MediaExtra(name: entry.key, value: '${entry.value}')).toList(),
+    ),
+    final List<Object?> pairs => MediaExtras(pairs.map((pair) => _extraOf(pair: pair, source: value)).toList()),
     _ => throw FormatException('The extras of a medium are neither a JSON object nor a JSON list.', value),
   };
 
-  static MediaExtra _extraOf(Object? pair, String source) => switch (pair) {
+  static MediaExtra _extraOf({required Object? pair, required String source}) => switch (pair) {
     [final Object? name, final Object? stored] => MediaExtra(name: '$name', value: '$stored'),
     _ => throw FormatException('An extra of a medium is not a [name, value] pair.', source),
   };

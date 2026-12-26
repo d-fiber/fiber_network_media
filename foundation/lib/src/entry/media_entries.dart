@@ -27,136 +27,82 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:fiber_database/fiber_database.dart';
 import 'package:fiber_network_media/gen/database/tables.g.dart';
-import 'package:fiber_network_media/src/caching/media_cache_entries.dart';
+import 'package:fiber_network_media/src/entry/media_cache_entries.dart';
 import 'package:fiber_network_media/src/entry/media_entry.dart';
-import 'package:fiber_network_media/src/entry/media_file_name.dart';
+import 'package:fiber_network_media/src/entry/media_entry_selection.dart';
 import 'package:fiber_network_media/src/entry/media_key.dart';
 import 'package:fiber_network_media/src/entry/media_usage.dart';
 import 'package:fiber_network_media/src/kind/media_kind.dart';
+import 'package:fiber_observable/fiber_observable.dart';
 
 /// The entries of the media kept on the device, in the shared encrypted
 /// database: every read and write of the table goes through here.
 ///
-/// Open it once when your package starts, and close it when it stops. The
-/// queries are synchronous and take a few microseconds, as every query of
-/// `database` does, and each one reads an index (the key, the kind, the
-/// expiry, the last use) or one aggregate, so none of them reads the whole
-/// table however many media it holds.
+/// Build it and await [initialize] once when your package starts, and
+/// [dispose] it when it stops. The queries are synchronous and take a few
+/// microseconds, as every query of `database` does, and each one reads an
+/// index (the key, the kind, the expiry, the last use) or one aggregate, so
+/// none of them reads the whole table however many media it holds.
 ///
-/// Most reads take a [MediaKind]: a package that keeps videos counts,
-/// evicts and clears its videos only, and leaves the images of another
-/// package alone. Without a kind, a read covers every kind.
+/// A read names its entries with a selector, then says what to do with
+/// them. Select a [kind]: a package that keeps videos counts, evicts and
+/// clears its videos only, and leaves the images of another package alone.
+/// [all] covers every kind.
 ///
 /// ```dart
-/// final entries = await MediaEntries.open();
-/// final entry = entries.find(MediaKey.of(url));
+/// final entries = MediaEntries();
+/// await entries.initialize();
+/// final entry = entries.key(MediaKey.of(url)).get();
 /// if (entry != null && !entry.isExpiredAt(DateTime.now())) {
-///   entries.markUsed(keys: [entry.id], at: DateTime.now().toUtc());
+///   entries.keys([entry.id]).markUsed(DateTime.now().toUtc());
 /// }
-/// entries.totalBytes(kind: MediaKind.video);
-/// entries.close();
+/// entries.kind(MediaKind.video).totalBytes();
+/// await entries.dispose();
 /// ```
-final class MediaEntries implements MediaCacheEntries {
-  final NetworkMediaCacheTables _tables;
+final class MediaEntries with Initializable implements MediaCacheEntries {
+  final NetworkMediaCacheTables _tables = NetworkMediaCacheTables();
 
-  MediaEntries._(this._tables);
+  /// The entries, which read nothing until [initialize].
+  MediaEntries();
 
-  /// Opens the entries in the database of the app, bringing the table up
-  /// to date first, as when an app that kept images only gets the kinds.
-  static Future<MediaEntries> open() async => MediaEntries._(await NetworkMediaCacheTables.open());
-
-  /// Opens the entries in a database in memory, for a test: no file and no
-  /// key of the device is touched.
-  static Future<MediaEntries> inMemory() async => MediaEntries._(await NetworkMediaCacheTables.inMemory());
-
-  /// The entry of [key], `null` when there is none.
   @override
-  MediaEntry? find(MediaKey key) => _tables.entries.find(key);
+  Future<void> initialize({bool isInMemory = false}) => initializing(() => _tables.initialize(isInMemory: isInMemory));
 
-  /// The entry of the medium of [url], `null` when there is none.
   @override
-  MediaEntry? findByUrl(Uri url) => find(MediaKey.of(url));
-
-  /// Writes [entry] over the entry of its key, or adds it.
-  @override
-  void save(MediaEntry entry) => _tables.entries.upsert(entry);
-
-  /// Writes [entries] over the entries of their keys, or adds them, in
-  /// one transaction.
-  void saveAll(List<MediaEntry> entries) => _tables.transaction(() => _tables.entries.upsertAll(entries));
-
-  /// Deletes the entries of [keys], skipping the ones not there.
-  @override
-  void delete(List<MediaKey> keys) {
-    if (keys.isNotEmpty) {
-      _tables.entries.deleteEach(keys);
-    }
+  AllMediaEntries get all {
+    checkInitialized();
+    return AllMediaEntries(_tables);
   }
 
-  /// Deletes every entry of [kind], or every entry when [kind] is `null`.
-  ///
-  /// The files stay: delete them through your storage.
   @override
-  void clear({MediaKind? kind}) {
-    if (kind == null) {
-      _tables.entries.all.entireTable().delete();
-    } else {
-      _tables.entries.where((entry) => entry.kind.eq(kind)).delete();
-    }
-  }
+  KeySelection<MediaEntry> key(MediaKey key) => KeySelection.of(_entries.key(key));
 
-  /// Sets the last use of the entries of [keys] to [at], in one statement.
   @override
-  void markUsed({required List<MediaKey> keys, required DateTime at}) {
-    if (keys.isNotEmpty) {
-      _tables.entries.where((entry) => entry.id.isIn(keys)).update((entry) => entry.lastUsedAt(at));
-    }
-  }
+  KeySelection<MediaEntry> url(Uri url) => key(MediaKey.of(url));
 
-  /// At most [limit] entries of [kind] that expired before [now], the
-  /// oldest expiry first; every kind when [kind] is `null`.
   @override
-  List<MediaEntry> expired({required DateTime now, required int limit, MediaKind? kind}) => _tables.entries
-      .where((entry) {
-        entry.expiresAt.lt(now);
-        if (kind != null) entry.kind.eq(kind);
-        return entry;
-      })
-      .order(column: (entry) => entry.expiresAt)
-      .limit(limit)
-      .get();
+  MediaEntrySelection keys(List<MediaKey> keys) =>
+      MediaEntrySelection.where(table: _entries, filter: (entry) => entry.id.isIn(keys));
 
-  /// At most [limit] entries of [kind], the one used least recently first;
-  /// every kind when [kind] is `null`.
   @override
-  List<MediaEntry> leastRecentlyUsed({required int limit, MediaKind? kind}) => kind == null
-      ? _tables.entries.order(column: (entry) => entry.lastUsedAt).limit(limit).get()
-      : _tables.entries
-            .where((entry) => entry.kind.eq(kind))
-            .order(column: (entry) => entry.lastUsedAt)
-            .limit(limit)
-            .get();
+  MediaEntrySelection kind(MediaKind kind) =>
+      MediaEntrySelection.where(table: _entries, filter: (entry) => entry.kind.eq(kind));
 
-  /// The number of entries of [kind], of every kind when it is `null`.
-  int count({MediaKind? kind}) =>
-      kind == null ? _tables.entries.all.count() : _tables.entries.where((entry) => entry.kind.eq(kind)).count();
-
-  /// The size of the files of [kind], in bytes, of every kind when it is
-  /// `null`.
   @override
-  int totalBytes({MediaKind? kind}) => kind == null
-      ? _tables.entries.all.sum((entry) => entry.byteSize)
-      : _tables.entries.where((entry) => entry.kind.eq(kind)).sum((entry) => entry.byteSize);
+  void save(MediaEntry entry) => _entries.save(entry).orThrow();
 
   /// How many entries and bytes each kind holds, in the order of
   /// [MediaKind.values], the kinds without any entry left out.
+  ///
+  /// ```dart
+  /// entries.usage(); // [MediaUsage(image: 120, 4812345 bytes), ...]
+  /// ```
   List<MediaUsage> usage() {
-    final counts = {
-      for (final group in _tables.entries.groupBy((entry) => entry.kind).count().get()) group.key: group.value,
-    };
+    final counts = {for (final group in _entries.groupBy((entry) => entry.kind).count().get()) group.key: group.value};
     final bytes = {
-      for (final group in _tables.entries.groupBy((entry) => entry.kind).sum((entry) => entry.byteSize).get())
+      for (final group in _entries.groupBy((entry) => entry.kind).sum((entry) => entry.byteSize).get())
         group.key: group.value,
     };
     return [
@@ -165,21 +111,12 @@ final class MediaEntries implements MediaCacheEntries {
     ];
   }
 
-  /// The names of the files the entries of [kind] hold, of every kind when
-  /// it is `null`.
   @override
-  List<MediaFileName> fileNames({MediaKind? kind}) => kind == null
-      ? _tables.entries.all.select((entry) => entry.fileName).get()
-      : _tables.entries.where((entry) => entry.kind.eq(kind)).select((entry) => entry.fileName).get();
+  Future<void> dispose() => disposing(_tables.dispose);
 
-  /// The names of the files the entries of [keys] hold, read through the
-  /// index of the key.
-  @override
-  List<MediaFileName> fileNamesOf(List<MediaKey> keys) => keys.isEmpty
-      ? const []
-      : _tables.entries.where((entry) => entry.id.isIn(keys)).select((entry) => entry.fileName).get();
-
-  /// Releases the lease of the table: no call is allowed after.
-  @override
-  void close() => _tables.close();
+  /// The table of the entries, once [initialize] completed.
+  TableClient<MediaEntry, MediaKey, MediaEntryWhere, MediaEntryUpdates, MediaEntry> get _entries {
+    checkInitialized();
+    return _tables.entries;
+  }
 }

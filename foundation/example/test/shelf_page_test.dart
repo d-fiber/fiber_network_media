@@ -29,7 +29,6 @@
 
 import 'dart:io';
 
-import 'package:fiber_network_media/fiber_network_media.dart';
 import 'package:fiber_network_media/files.dart';
 import 'package:fiber_network_media_example/fiber_network_media_example.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,17 +47,17 @@ void main() {
 
   setUp(() async {
     folder = Directory.systemTemp.createTempSync('shelf_page_');
-    shelf = VideoShelf(entries: await MediaEntries.inMemory(), files: MediaFiles(() async => folder), maxBytes: 1000);
-    await shelf.prepare();
+    shelf = VideoShelf(files: MediaFiles(() async => folder), maxBytes: 1000);
+    await shelf.initialize(isInMemory: true);
   });
 
   tearDown(() async {
-    await shelf.close();
+    await shelf.dispose();
     folder.deleteSync(recursive: true);
   });
 
   Widget page() => MaterialApp(
-    home: ShelfPage(shelf: shelf, catalog: catalog, download: (url) => Stream.value(List<int>.filled(25, 1))),
+    home: ShelfPage(shelf: shelf, catalog: catalog, download: (_) => Stream.value(List<int>.filled(25, 1))),
   );
 
   testWidgets('nothing is saved at first', (tester) async {

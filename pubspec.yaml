@@ -12,6 +12,9 @@ workspace:
   - services
   - services/example
 
+dependency_overrides:
+  fiber_parity: ^3.0.0
+
 hooks:
   user_defines:
     sqlite3:

@@ -33,12 +33,25 @@ import 'package:fiber_network_media/files.dart';
 import 'package:fiber_network_media/fiber_network_media.dart';
 
 Future<String?> savedVideo(Uri url) async {
-  final entries = await MediaEntries.open();
+  final entries = MediaEntries();
+  await entries.initialize();
   final files = MediaFiles.ofKind(MediaKind.video);
   await files.prepare();
-  final entry = entries.findByUrl(url);
+  final entry = entries.url(url).get();
   return entry == null ? null : files.pathOf(entry.fileName);
 }
+```
+
+Every read and write names its entries with a selector, then says what to do with them:
+
+```dart
+entries.key(key).get();                       // the entry of a key, or null
+entries.kind(MediaKind.video).totalBytes();   // the bytes the videos take
+entries.kind(MediaKind.video).oldestUsed(10); // the videos an eviction deletes first
+entries.keys(keys).markUsed(DateTime.now().toUtc());
+entries.all.save(fromServer);                 // several entries in one transaction
+entries.kind(MediaKind.image).delete();       // the files stay: delete them through MediaFiles
+await entries.dispose();
 ```
 
 See [`example/lib/main.dart`](https://github.com/d-fiber/fiber_network_media/blob/main/foundation/example/lib/main.dart) for an app that saves videos to watch offline under a budget.

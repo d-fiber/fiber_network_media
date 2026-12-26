@@ -193,9 +193,8 @@ final class MediaFiles implements MediaStore {
   Future<void> deletePart(MediaFileName fileName) => _deleteQuietly(_fileOf(fileName.part));
 
   @override
-  Future<void> delete(List<MediaFileName> fileNames) async {
-    await Future.wait([for (final name in fileNames) _deleteQuietly(_fileOf(name))]);
-  }
+  Future<void> delete(List<MediaFileName> fileNames) =>
+      Future.wait(fileNames.map((name) => _deleteQuietly(_fileOf(name))).toList());
 
   @override
   Future<List<MediaFileName>> fileNames() async {
@@ -215,7 +214,7 @@ final class MediaFiles implements MediaStore {
   /// The size of every file of the folder, partial files included, in
   /// bytes, as the disk counts it.
   Future<int> totalBytes() async {
-    final sizes = await Future.wait([for (final name in await fileNames()) _lengthOf(_fileOf(name))]);
+    final sizes = await Future.wait((await fileNames()).map((name) => _lengthOf(_fileOf(name))).toList());
     return sizes.fold<int>(0, (total, size) => total + (size ?? 0));
   }
 

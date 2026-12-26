@@ -66,7 +66,7 @@ final class ImageExample extends StatelessWidget {
             url: owlForAnHour,
             height: 200,
             ttl: const Duration(hours: 1),
-            errorBuilder: (context, error) => Center(child: Text(error.message)),
+            errorBuilder: (_, error) => Center(child: Text(error.message)),
           ),
           const SizedBox(height: 16),
           const DownloadOnDemand(),

@@ -61,7 +61,7 @@ abstract interface class ImageStorage implements MediaStore {
   /// download never leaves half a file under the name of a whole one.
   ///
   /// Throws what [bytes] throws, and leaves the partial file for the
-  /// caller to keep or delete with [deletePart]. Throws a
+  /// caller to keep or delete through [part]. Throws a
   /// `NetworkImageException` of code `storage` when the file cannot be
   /// written, as on a full disk, after deleting the partial file.
   Future<StoredImage> write({
@@ -75,9 +75,21 @@ abstract interface class ImageStorage implements MediaStore {
   /// there is none, as always in a browser.
   Future<int?> partSizeOf(MediaFileName fileName);
 
-  /// Deletes the partial file of [fileName], when there is one.
-  Future<void> deletePart(MediaFileName fileName);
+  /// The partial file of [fileName]: `part(fileName).delete()` deletes it,
+  /// when there is one.
+  ImagePart part(MediaFileName fileName);
 
   /// The bytes at [location], for the engine to decode.
   Future<ui.ImmutableBuffer> read(ImageLocation location);
+}
+
+/// The partial file of an image, as `ImageStorage.part` gives it.
+final class ImagePart {
+  final Future<void> Function() _delete;
+
+  /// The partial file that [_delete] deletes.
+  const ImagePart(this._delete);
+
+  /// Deletes the partial file, when there is one.
+  Future<void> delete() => _delete();
 }

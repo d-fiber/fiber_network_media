@@ -64,6 +64,6 @@ final class DownloadProgress with Parity {
 
   @override
   void props(ParityProps props) => props
-    ..value('receivedBytes', receivedBytes)
-    ..value('totalBytes', totalBytes);
+    ..value(name: 'receivedBytes', value: receivedBytes)
+    ..value(name: 'totalBytes', value: totalBytes);
 }

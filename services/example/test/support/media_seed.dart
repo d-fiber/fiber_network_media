@@ -34,42 +34,28 @@ import 'package:fiber_network_media/files.dart';
 import 'package:fiber_services_network_media/fiber_services_network_media.dart';
 
 final class MediaSeed {
-  final NetworkMediaStore store;
-
   final DateTime now;
+  final MediaEntries _entries = MediaEntries();
+  final Directory _folder = Directory.systemTemp.createTempSync('network_media_');
+  late final Map<MediaKind, MediaFiles> _files = {
+    for (final kind in MediaKind.values) kind: MediaFiles(() async => Directory('${_folder.path}/${kind.name}')),
+  };
+  late final NetworkMediaStore store = NetworkMediaStore.of((kind) => _files[kind] ?? MediaFiles.ofKind(kind));
 
-  final MediaEntries _entries;
-  final Directory _folder;
-  final Map<MediaKind, MediaFiles> _files;
+  MediaSeed(this.now);
 
-  MediaSeed._({
-    required this.store,
-    required this.now,
-    required this._entries,
-    required this._folder,
-    required this._files,
-  });
+  Observable<bool> get isInitialized => store.isInitialized;
 
-  static Future<MediaSeed> open(DateTime now) async {
-    final entries = await MediaEntries.inMemory();
-    final folder = Directory.systemTemp.createTempSync('network_media_');
-    final files = <MediaKind, MediaFiles>{
-      for (final kind in MediaKind.values) kind: MediaFiles(() async => Directory('${folder.path}/${kind.name}')),
-    };
-    for (final kindFiles in files.values) {
+  Future<void> initialize() async {
+    await _entries.initialize(isInMemory: true);
+    for (final kindFiles in _files.values) {
       await kindFiles.prepare();
     }
-    return MediaSeed._(
-      store: NetworkMediaStore.of(entries: entries, files: (kind) => files[kind] ?? MediaFiles.ofKind(kind)),
-      now: now,
-      entries: entries,
-      folder: folder,
-      files: files,
-    );
+    await store.initialize(isInMemory: true);
   }
 
-  Future<Uri> keep(
-    String path, {
+  Future<Uri> keep({
+    required String path,
     required MediaKind kind,
     required int byteSize,
     Duration shownAgo = Duration.zero,
@@ -99,8 +85,9 @@ final class MediaSeed {
     return await _files[kind]?.sizeOf(fileName) != null;
   }
 
-  void close() {
-    store.close();
+  Future<void> dispose() async {
+    await store.dispose();
+    await _entries.dispose();
     _folder.deleteSync(recursive: true);
   }
 }

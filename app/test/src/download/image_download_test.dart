@@ -54,7 +54,7 @@ final class _DownloadInAnotherZone {
     runZonedGuarded(() {
       work = Completer<CachedImage>();
       download = ImageDownload(request: _request(), work: (_) => work.future);
-    }, (error, stackTrace) {});
+    }, (_, _) {});
   }
 }
 
@@ -99,7 +99,7 @@ void main() {
 
   test('the download stops once its last caller left', () async {
     // Arrange
-    final download = ImageDownload(request: _request(), work: (download) => Completer<CachedImage>().future);
+    final download = ImageDownload(request: _request(), work: (_) => Completer<CachedImage>().future);
     final first = ImageCancellation();
     final second = ImageCancellation();
     final waits = [download.wait(first), download.wait(second)];

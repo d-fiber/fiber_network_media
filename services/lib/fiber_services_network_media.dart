@@ -36,15 +36,19 @@
 /// decoded.
 ///
 /// ```dart
-/// final store = await NetworkMediaStore.open();
+/// final store = NetworkMediaStore();
+/// await store.initialize();
 /// for (final usage in store.usage()) {
 ///   print('${usage.kind.name}: ${usage.bytes} bytes');
 /// }
-/// await store.pruneOlderThan(const Duration(days: 30));
-/// store.close();
+/// await store.olderThan(age: const Duration(days: 30)).delete();
+/// await store.dispose();
 /// ```
 library;
 
-export 'package:fiber_network_media/fiber_network_media.dart' show MediaKind, MediaUsage;
+export 'package:fiber_network_media/fiber_network_media.dart'
+    show MediaKind, MediaUsage, NotInitializedError, Observable;
 export 'package:fiber_services_network_media/src/store/network_media_store.dart' show NetworkMediaStore;
 export 'package:fiber_services_network_media/src/store/stored_media.dart';
+export 'package:fiber_services_network_media/src/store/stored_media_selection.dart'
+    show StoredMediaAtUrl, StoredMediaSelection;

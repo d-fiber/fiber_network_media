@@ -69,7 +69,7 @@ void main() {
     // Assert
     await expectLater(asking, _failsWith(NetworkImageErrorCode.undecodable));
     expect(harness.fileNames, isEmpty);
-    expect(harness.entries.count(), 0);
+    expect(harness.entries.all.count(), 0);
   });
 
   test('an SVG is a format the engine does not decode', () async {
@@ -182,17 +182,17 @@ void main() {
     final harness = await CacheHarness.start();
     final huge = grayPngOf(6000);
     final before = ProcessInfo.currentRss;
-    final watch = Stopwatch()..start();
+    final stopwatch = Stopwatch()..start();
 
     // Act
     final image = await _imageOf(harness: harness, bytes: huge);
-    watch.stop();
+    stopwatch.stop();
 
     // Assert
     final growth = (ProcessInfo.maxRss - before) / (1024 * 1024);
     debugPrint(
       'PNG of 6000x6000 (${huge.length ~/ 1024} KB): sized and hashed in '
-      '${watch.elapsedMilliseconds} ms, peak resident memory '
+      '${stopwatch.elapsedMilliseconds} ms, peak resident memory '
       '${growth.toStringAsFixed(0)} MB over the start',
     );
     expect(image.width, 6000);
@@ -204,14 +204,14 @@ void main() {
       'undecodable, quickly', () async {
     // Arrange
     final harness = await CacheHarness.start();
-    final watch = Stopwatch()..start();
+    final stopwatch = Stopwatch()..start();
 
     // Act
     final asking = _imageOf(harness: harness, bytes: truncatedHugePngOf(30000));
 
     // Assert
     await expectLater(asking, _failsWith(NetworkImageErrorCode.undecodable));
-    watch.stop();
-    expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+    stopwatch.stop();
+    expect(stopwatch.elapsed, lessThan(const Duration(seconds: 5)));
   });
 }

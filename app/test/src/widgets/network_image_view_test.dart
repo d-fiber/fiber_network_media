@@ -110,7 +110,7 @@ void main() {
       inApp(
         NetworkImageView(
           url: harness.server.url('/none.png'),
-          errorBuilder: (context, error) {
+          errorBuilder: (_, error) {
             failure = error;
             return const Text('broken');
           },
@@ -145,7 +145,7 @@ void main() {
 
     // Assert
     await pumpUntil(tester: tester, condition: () => harness.fileNames.isEmpty);
-    expect(harness.entries.count(), 0);
+    expect(harness.entries.all.count(), 0);
   });
 
   testWidgets('an image without a started cache draws its error', (tester) async {
@@ -154,7 +154,7 @@ void main() {
       inApp(
         NetworkImageView(
           url: Uri.parse('https://example.com/a.png'),
-          errorBuilder: (context, error) => Text(error.code.name),
+          errorBuilder: (_, error) => Text(error.code.name),
         ),
       ),
     );

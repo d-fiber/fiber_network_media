@@ -80,9 +80,7 @@ final class _Download {
       condition: () => controller.value is ImageDownloadCompleted || controller.value is ImageDownloadFailed,
     );
     final state = controller.value;
-    if (state is! ImageDownloadCompleted) {
-      throw StateError('The download ended as $state.');
-    }
+    if (state is! ImageDownloadCompleted) throw StateError('The download ended as $state.');
     return File((state.image.location as LocalImageFile).path).readAsBytesSync();
   }
 }

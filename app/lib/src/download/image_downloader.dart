@@ -31,7 +31,7 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:fiber_app_network_media/src/cache/image_request.dart';
-import 'package:fiber_app_network_media/src/cache/open_cache.dart';
+import 'package:fiber_app_network_media/src/cache/ready_cache.dart';
 import 'package:fiber_app_network_media/src/download/download_slots.dart';
 import 'package:fiber_app_network_media/src/download/image_download.dart';
 import 'package:fiber_app_network_media/src/download/image_http_client.dart';
@@ -90,12 +90,12 @@ final class ImageDownloader {
     required this.inspector,
   });
 
-  /// The image of [download], kept in [open]; [stale] is the expired entry
+  /// The image of [download], kept in [cache]; [stale] is the expired entry
   /// whose file is still there, asked again with its version.
   Future<CachedImage> download({
     required ImageDownload download,
     required MediaEntry? stale,
-    required OpenCache open,
+    required ReadyCache cache,
   }) async {
     final request = download.request;
     if (!await slots.take(download.aborted)) {
@@ -108,14 +108,14 @@ final class ImageDownloader {
       final answer = await _ask(download: download, stale: stale?.version, partial: partial);
       switch (answer) {
         case ImageUnchanged():
-          return _renew(request: request, stale: stale, open: open);
+          return _renew(request: request, stale: stale, cache: cache);
         case final ImageBody body:
           written = await _write(download: download, body: body, partial: partial);
       }
     } finally {
       slots.release();
     }
-    return _record(written: written, stale: stale, open: open);
+    return _record(written: written, stale: stale, cache: cache);
   }
 
   /// Asks the server for the image: the rest of [partial] when there is
@@ -155,7 +155,7 @@ final class ImageDownloader {
         resumed?.fileName ??
         MediaFileName.of(key: request.key, url: request.url, mimeType: body.contentType, kind: MediaKind.image);
     if (partial != null && resumed == null && partial.fileName != fileName) {
-      await storage.deletePart(partial.fileName);
+      await storage.part(partial.fileName).delete();
     }
     final version = resumed?.version ?? body.version;
     try {
@@ -180,7 +180,7 @@ final class ImageDownloader {
       };
       final received = download.receivedBytes;
       if (!isWorthKeeping || !body.isResumable || received <= 0) {
-        await storage.deletePart(fileName);
+        await storage.part(fileName).delete();
       } else {
         await partials.keepOrDelete(
           key: request.key,
@@ -203,7 +203,7 @@ final class ImageDownloader {
   Future<CachedImage> _record({
     required _WrittenImage written,
     required MediaEntry? stale,
-    required OpenCache open,
+    required ReadyCache cache,
   }) async {
     final request = written.request;
     final facts = await _inspect(written);
@@ -223,11 +223,11 @@ final class ImageDownloader {
       lastUsedAt: now,
       expiresAt: now.add(request.ttl),
     );
-    open.entries.save(entry);
+    cache.entries.save(entry);
     if (stale != null && stale.fileName != written.fileName) {
       await storage.delete([stale.fileName]);
     }
-    unawaited(open.upkeep.afterDownload(request.key));
+    unawaited(cache.upkeep.afterDownload(request.key));
     return entry.toImage(written.stored.location);
   }
 
@@ -249,13 +249,13 @@ final class ImageDownloader {
   }
 
   /// The image unchanged on the server, kept for another time to live.
-  CachedImage _renew({required ImageRequest request, required MediaEntry? stale, required OpenCache open}) {
+  CachedImage _renew({required ImageRequest request, required MediaEntry? stale, required ReadyCache cache}) {
     if (stale == null) {
       throw NetworkImageException.httpStatus(url: request.url, statusCode: 304);
     }
     final now = clock.now().toUtc();
     final entry = stale.copyWith(lastUsedAt: now, expiresAt: now.add(request.ttl));
-    open.entries.save(entry);
+    cache.entries.save(entry);
     return entry.toImage(storage.locate(fileName: entry.fileName, url: request.url));
   }
 

@@ -141,12 +141,7 @@ void main() {
   test('a redirect is followed to the media', () async {
     // Arrange
     server
-      ..route(
-        path: '/old.png',
-        route: (request) async {
-          await request.response.redirect(server.url('/new.png'));
-        },
-      )
+      ..route(path: '/old.png', route: (request) => request.response.redirect(server.url('/new.png')))
       ..serveBytes(path: '/new.png', bytes: Uint8List.fromList([1, 2, 3]));
 
     // Act
@@ -159,12 +154,7 @@ void main() {
 
   test('a loop of redirects fails as a network failure', () async {
     // Arrange
-    server.route(
-      path: '/loop.png',
-      route: (request) async {
-        await request.response.redirect(server.url('/loop.png'));
-      },
-    );
+    server.route(path: '/loop.png', route: (request) => request.response.redirect(server.url('/loop.png')));
 
     // Act
     final fetching = fetch(path: '/loop.png');
@@ -294,12 +284,7 @@ void main() {
 
   test('an abort stops the download as cancelled', () async {
     // Arrange
-    server.route(
-      path: '/endless.png',
-      route: (request) async {
-        await Future<void>.delayed(const Duration(seconds: 5));
-      },
-    );
+    server.route(path: '/endless.png', route: (_) => Future<void>.delayed(const Duration(seconds: 5)));
     final abort = Completer<void>();
 
     // Act

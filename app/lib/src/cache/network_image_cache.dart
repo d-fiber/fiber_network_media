@@ -31,12 +31,12 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:fiber_app_network_media/src/cache/cache_environment.dart';
-import 'package:fiber_app_network_media/src/cache/cache_opening.dart';
+import 'package:fiber_app_network_media/src/cache/cache_setup.dart';
 import 'package:fiber_app_network_media/src/cache/cache_upkeep.dart';
 import 'package:fiber_app_network_media/src/cache/image_cancellation.dart';
 import 'package:fiber_app_network_media/src/cache/image_request.dart';
 import 'package:fiber_app_network_media/src/cache/network_image_cache_options.dart';
-import 'package:fiber_app_network_media/src/cache/open_cache.dart';
+import 'package:fiber_app_network_media/src/cache/ready_cache.dart';
 import 'package:fiber_app_network_media/src/cache/reference_counts.dart';
 import 'package:fiber_app_network_media/src/download/download_progress.dart';
 import 'package:fiber_app_network_media/src/download/download_slots.dart';
@@ -94,7 +94,7 @@ final class NetworkImageCache {
   late final ImageStorage _storage;
   late final PartialDownloads _partials;
   late final ImageDownloader _downloader;
-  late final CacheOpening _opening;
+  late final CacheSetup _setup;
   final RunningDownloads _downloads = RunningDownloads();
   final ReferenceCounts<MediaKey> _holds = ReferenceCounts<MediaKey>();
   StreamSubscription<MediaRemoval>? _removals;
@@ -123,7 +123,7 @@ final class NetworkImageCache {
       partials: _partials,
       inspector: ImageInspector(storage: _storage, encode: environment.encode),
     );
-    _opening = CacheOpening(_open);
+    _setup = CacheSetup(_initialize);
   }
 
   /// The cache started by [initialize].
@@ -193,7 +193,7 @@ final class NetworkImageCache {
   /// Starts the cache with the options of [configure], or the defaults,
   /// before the first image is asked.
   ///
-  /// It opens nothing yet: the table and the folder are opened by the
+  /// It sets nothing up yet: the table and the folder are set up by the
   /// first image asked, so an app that shows no image pays nothing, and
   /// the expired images are deleted in the background at that time.
   /// Calling it again before [dispose] does nothing.
@@ -221,7 +221,7 @@ final class NetworkImageCache {
     final cache = _instance;
     if (cache == null) return;
     _instance = null;
-    await cache._close();
+    await cache._dispose();
   }
 
   /// The image at [url], from the device when it is kept and fresh, from
@@ -253,20 +253,20 @@ final class NetworkImageCache {
       );
 
   /// The image of [url] as stored, at once, without checking its file,
-  /// `null` when none is stored, it expired, or the table is not open yet.
+  /// `null` when none is stored, it expired, or the table is not set up yet.
   ///
   /// A widget reads it in its first frame to draw the blurhash of an image
   /// seen before while [image] checks the file. The first call
-  /// opens the table in the background when it is not open yet.
+  /// sets the table up in the background when it is not set up yet.
   CachedImage? peek(Uri url) {
-    final open = _opening.opened;
-    if (open == null) {
-      unawaited(_opening.ready().then<void>((_) {}, onError: (Object _) {}));
+    final ready = _setup.ready;
+    if (ready == null) {
+      unawaited(_setup.cache().then<void>((_) {}, onError: (Object _) {}));
       return null;
     }
-    final entry = open.find(MediaKey.of(url));
-    if (entry == null || open.isExpired(entry)) return null;
-    return entry.toImage(open.locationOf(entry));
+    final entry = ready.key(MediaKey.of(url)).get();
+    if (entry == null || ready.isExpired(entry)) return null;
+    return entry.toImage(ready.locationOf(entry));
   }
 
   /// The progress of the download of [url] that runs now, after each
@@ -284,15 +284,13 @@ final class NetworkImageCache {
   /// again. A download of it that runs goes on; one that a pause just
   /// stopped is let finish first, so that the bytes it keeps go too.
   Future<void> remove(Uri url) async {
-    final open = await _opening.ready();
+    final cache = await _setup.cache();
     final key = MediaKey.of(url);
     if (_downloads.of(key) case final stopping? when stopping.isAborted) {
       await stopping.settled;
     }
     await _partials.delete(key);
-    if (open.find(key) case final entry?) {
-      await open.remove(entry);
-    }
+    await cache.key(key).delete();
   }
 
   /// Deletes every image and every file of the cache, the partial files
@@ -300,11 +298,11 @@ final class NetworkImageCache {
   /// images they saved while the files were listed. The videos, sounds and
   /// other media that other packages keep on the device stay.
   Future<void> clear() async {
-    final open = await _opening.ready();
-    open.entries.clear(kind: MediaKind.image);
-    _partials.forgetAll();
+    final cache = await _setup.cache();
+    cache.entries.kind(MediaKind.image).delete();
+    _partials.all.forget();
     final names = await _storage.fileNames();
-    final saved = {...open.entries.fileNames()};
+    final saved = {...cache.entries.all.fileNames()};
     await _storage.delete([
       for (final name in names)
         if (!_downloads.writes(name) && !saved.contains(name)) name,
@@ -325,10 +323,10 @@ final class NetworkImageCache {
   /// checked, `null` otherwise, without a request to the server.
   @internal
   Future<CachedImage?> lookUp(Uri url) async {
-    final open = await _opening.ready();
-    final entry = open.find(MediaKey.of(url));
-    if (entry == null || open.isExpired(entry)) return null;
-    final location = await open.checkedLocationOf(entry);
+    final cache = await _setup.cache();
+    final entry = cache.key(MediaKey.of(url)).get();
+    if (entry == null || cache.isExpired(entry)) return null;
+    final location = await cache.checkedLocationOf(entry);
     return location == null ? null : entry.toImage(location);
   }
 
@@ -382,19 +380,19 @@ final class NetworkImageCache {
     DownloadJoined? onJoined,
   }) async {
     request.check();
-    final open = await _opening.ready();
+    final cache = await _setup.cache();
     final running = await _downloads.joinable(request: request, cancellation: cancellation);
     if (running != null) {
       onJoined?.call(running);
       return running.wait(cancellation);
     }
-    final entry = open.find(request.key);
-    final location = entry == null ? null : await open.checkedLocationOf(entry);
+    final entry = cache.key(request.key).get();
+    final location = entry == null ? null : await cache.checkedLocationOf(entry);
     if (_downloads.isRunning(request.key)) {
       return _imageOf(request: request, cancellation: cancellation, onJoined: onJoined);
     }
-    if (entry != null && location != null && !open.isExpired(entry)) {
-      open.markUsed(request.key);
+    if (entry != null && location != null && !cache.isExpired(entry)) {
+      cache.markUsed(request.key);
       return entry.toImage(location);
     }
     if (cancellation != null && cancellation.isCancelled) {
@@ -402,20 +400,17 @@ final class NetworkImageCache {
     }
     final download = _downloads.start(
       request: request,
-      work: (download) async => _downloader.download(
-        download: download,
-        stale: location == null ? null : entry,
-        open: await _opening.ready(),
-      ),
+      work: (download) async =>
+          _downloader.download(download: download, stale: location == null ? null : entry, cache: await _setup.cache()),
     );
     onJoined?.call(download);
     return download.wait(cancellation);
   }
 
-  Future<OpenCache> _open() async {
+  Future<ReadyCache> _initialize() async {
     await _storage.prepare();
-    final entries = await _environment.openEntries();
-    final open = OpenCache(
+    final entries = await _environment.entriesFactory();
+    final ready = ReadyCache(
       entries: entries,
       storage: _storage,
       upkeep: CacheUpkeep(
@@ -423,16 +418,16 @@ final class NetworkImageCache {
         maxBytes: options.maxBytes,
       ),
     );
-    unawaited(open.upkeep.runAll());
-    return open;
+    unawaited(ready.upkeep.run());
+    return ready;
   }
 
-  Future<void> _close() async {
-    _opening.refuse();
+  Future<void> _dispose() async {
+    _setup.refuse();
     await _removals?.cancel();
     _removals = null;
-    await _downloads.stopAll();
-    await _opening.close();
+    await _downloads.all.stop();
+    await _setup.dispose();
     if (_environment.isOwningClient) {
       _environment.client.close();
     }

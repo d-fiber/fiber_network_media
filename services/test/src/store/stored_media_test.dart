@@ -35,8 +35,8 @@ import '../../support/store_harness.dart';
 void main() {
   test('two media of the same facts are equal', () {
     // Arrange
-    final first = StoredMedia.of(mediaAt('a.png'));
-    final second = StoredMedia.of(mediaAt('a.png'));
+    final first = StoredMedia.of(mediaAt(path: 'a.png'));
+    final second = StoredMedia.of(mediaAt(path: 'a.png'));
 
     // Act
     final isSame = first == second;
@@ -48,8 +48,8 @@ void main() {
 
   test('the size tells two media apart', () {
     // Arrange
-    final small = StoredMedia.of(mediaAt('a.png', byteSize: 1));
-    final large = StoredMedia.of(mediaAt('a.png', byteSize: 2));
+    final small = StoredMedia.of(mediaAt(path: 'a.png', byteSize: 1));
+    final large = StoredMedia.of(mediaAt(path: 'a.png', byteSize: 2));
 
     // Act
     final isSame = small == large;
@@ -60,7 +60,7 @@ void main() {
 
   test('toString names the kind, the URL and the size', () {
     // Arrange
-    final media = StoredMedia.of(mediaAt('a.png', byteSize: 5));
+    final media = StoredMedia.of(mediaAt(path: 'a.png', byteSize: 5));
 
     // Act
     final text = media.toString();

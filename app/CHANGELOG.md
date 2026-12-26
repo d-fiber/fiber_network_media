@@ -1,3 +1,11 @@
+## 2.2.0
+
+* Requires `fiber_network_media` 3.0.0, `fiber_observable` 4.0.0 and `fiber_parity` 3.0.0 or later, their latest versions. The public API of this package is unchanged.
+* The cache reads its entries through the selectors of `fiber_network_media` 3.0.0: `entries.key(key).get()`, `entries.keys(keys).markUsed(at)`, `entries.kind(MediaKind.image).delete()` and `entries.all.fileNames()`. It builds them with `MediaCacheEntries()` and awaits their `initialize` when the first image is asked, and awaits their `dispose` when the cache is disposed.
+* `startNetworkImageCacheForTest` builds the entries with `MediaCacheEntries()` and `initialize(isInMemory: true)`.
+* The equality and the `toString` of `CachedImage`, `DownloadProgress`, `ImageLocation`, the `ImageDownloadState` values, `CachedImageProvider` and `BlurHashImage` are unchanged by `fiber_parity` 3.0.0, except that a text holding a quote, a backslash or a control character, such as a URL, is printed escaped.
+* The analyzer runs the naming rules of `fiber_lint` on the package.
+
 ## 2.1.1
 
 * A `Retry-After` count of seconds past what a `Duration` holds gives the longest wait, where it overflowed to a negative one that made a retry start at once.

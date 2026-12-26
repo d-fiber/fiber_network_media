@@ -65,7 +65,8 @@ final class CacheHarness {
     NetworkImageCacheOptions options = const NetworkImageCacheOptions(),
     ReleaseRunner? releaseWith,
   }) async {
-    final entries = await MediaEntries.inMemory();
+    final entries = MediaEntries();
+    await entries.initialize(isInMemory: true);
     final harness = CacheHarness._(
       server: await ImageServer.start(),
       folder: Directory.systemTemp.createTempSync('network_image_'),
@@ -95,7 +96,7 @@ final class CacheHarness {
 
   Future<void> _release() async {
     await NetworkImageCache.dispose();
-    entries.close();
+    await entries.dispose();
     client.close();
     await server.close();
     folder.deleteSync(recursive: true);

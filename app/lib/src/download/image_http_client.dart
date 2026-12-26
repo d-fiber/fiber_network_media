@@ -152,20 +152,15 @@ final class ImageHttpClient {
   }) {
     final url = query.url;
     final status = response.statusCode;
-    if (status == 200) {
-      return _bodyOf(url: url, response: response, range: null, deadline: deadline);
-    }
+    if (status == 200) return _bodyOf(url: url, response: response, range: null, deadline: deadline);
     if (query case ResumeQuery(:final partial) when status == 206) {
       final range = ContentRange.parse(response.headers['content-range']);
-      if (range != null && _isTheRest(range: range, partial: partial, response: response)) {
+      if (range != null && _isTheRest(range: range, partial: partial, response: response))
         return _bodyOf(url: url, response: response, range: range, deadline: deadline);
-      }
     }
     _drop(response);
     if (query is ResumeQuery && (status == 206 || status == 416)) return null;
-    if (query is RevalidationQuery && status == 304) {
-      return const ImageUnchanged();
-    }
+    if (query is RevalidationQuery && status == 304) return const ImageUnchanged();
     if (status == 206) {
       throw NetworkImageException.incompleteResponse(
         url: url,
@@ -254,9 +249,8 @@ final class ImageHttpClient {
     try {
       await for (final chunk in response.stream.timeout(options.timeout)) {
         received += chunk.length;
-        if (maxBytes != null && offset + received > maxBytes) {
+        if (maxBytes != null && offset + received > maxBytes)
           throw NetworkImageException.tooLarge(url: url, maxBytes: maxBytes);
-        }
         yield chunk;
       }
     } on TimeoutException {

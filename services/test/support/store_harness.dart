@@ -48,14 +48,14 @@ final class StoreHarness {
 
   /// The folder of the files of each kind.
   final Directory folder;
-
   final Map<MediaKind, MediaFiles> _files;
 
   StoreHarness._({required this.store, required this.entries, required this.folder, required this._files});
 
-  /// Opens a store, released at the end of the test.
+  /// Sets a store up, released at the end of the test.
   static Future<StoreHarness> start() async {
-    final entries = await MediaEntries.inMemory();
+    final entries = MediaEntries();
+    await entries.initialize(isInMemory: true);
     final folder = Directory.systemTemp.createTempSync('network_media_');
     final files = <MediaKind, MediaFiles>{
       for (final kind in MediaKind.values) kind: MediaFiles(() async => Directory('${folder.path}/${kind.name}')),
@@ -63,14 +63,12 @@ final class StoreHarness {
     for (final kindFiles in files.values) {
       await kindFiles.prepare();
     }
-    final harness = StoreHarness._(
-      store: NetworkMediaStore.of(entries: entries, files: (kind) => files[kind]!),
-      entries: entries,
-      folder: folder,
-      files: files,
-    );
-    addTearDown(() {
-      harness.store.close();
+    final store = NetworkMediaStore.of((kind) => files[kind]!);
+    await store.initialize(isInMemory: true);
+    final harness = StoreHarness._(store: store, entries: entries, folder: folder, files: files);
+    addTearDown(() async {
+      await harness.store.dispose();
+      await entries.dispose();
       folder.deleteSync(recursive: true);
     });
     return harness;
@@ -91,8 +89,8 @@ final class StoreHarness {
 /// A medium of [kind] at [path] of `example.com`, [byteSize] bytes long,
 /// last used [usedAfter] after [start] and expiring [expiresAfter] after
 /// it.
-MediaEntry mediaAt(
-  String path, {
+MediaEntry mediaAt({
+  required String path,
   MediaKind kind = MediaKind.image,
   int byteSize = 10,
   Duration usedAfter = Duration.zero,

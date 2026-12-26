@@ -45,15 +45,15 @@ List<MediaRemoval> _followRemovals() {
 
 void main() {
   group('what is stored', () {
-    test('entries lists every medium, the one used least recently '
+    test('all lists every medium, the one used least recently '
         'first', () async {
       // Arrange
       final harness = await StoreHarness.start();
-      final recent = await harness.keep(mediaAt('recent.png', usedAfter: const Duration(hours: 2)));
-      final old = await harness.keep(mediaAt('old.png'));
+      final recent = await harness.keep(mediaAt(path: 'recent.png', usedAfter: const Duration(hours: 2)));
+      final old = await harness.keep(mediaAt(path: 'old.png'));
 
       // Act
-      final entries = harness.store.entries();
+      final entries = harness.store.all.get();
 
       // Assert
       expect(entries, [StoredMedia.of(old), StoredMedia.of(recent)]);
@@ -62,10 +62,10 @@ void main() {
     test('a stored medium gives its URL, kind, type, size and dates', () async {
       // Arrange
       final harness = await StoreHarness.start();
-      await harness.keep(mediaAt('clip.mp4', kind: MediaKind.video));
+      await harness.keep(mediaAt(path: 'clip.mp4', kind: MediaKind.video));
 
       // Act
-      final media = harness.store.entries().single;
+      final media = harness.store.all.get().single;
 
       // Assert
       expect(media.url, Uri.parse('https://example.com/clip.mp4'));
@@ -77,30 +77,30 @@ void main() {
       expect(media.expiresAt, start.add(const Duration(days: 30)));
     });
 
-    test('entries of a kind leaves the other kinds out', () async {
+    test('a kind leaves the other kinds out', () async {
       // Arrange
       final harness = await StoreHarness.start();
-      final image = await harness.keep(mediaAt('a.png'));
-      await harness.keep(mediaAt('b.mp4', kind: MediaKind.video));
+      final image = await harness.keep(mediaAt(path: 'a.png'));
+      await harness.keep(mediaAt(path: 'b.mp4', kind: MediaKind.video));
 
       // Act
-      final images = harness.store.entries(kind: MediaKind.image);
+      final images = harness.store.kind(MediaKind.image).get();
 
       // Assert
       expect(images, [StoredMedia.of(image)]);
     });
 
-    test('usage and totalBytes give the room each kind takes', () async {
+    test('usage and the selections give the room each kind takes', () async {
       // Arrange
       final harness = await StoreHarness.start();
-      await harness.keep(mediaAt('a.png', byteSize: 100));
-      await harness.keep(mediaAt('b.png', byteSize: 50));
-      await harness.keep(mediaAt('c.mp4', kind: MediaKind.video, byteSize: 1000));
+      await harness.keep(mediaAt(path: 'a.png', byteSize: 100));
+      await harness.keep(mediaAt(path: 'b.png', byteSize: 50));
+      await harness.keep(mediaAt(path: 'c.mp4', kind: MediaKind.video, byteSize: 1000));
 
       // Act
       final usage = harness.store.usage();
-      final images = harness.store.totalBytes(kind: MediaKind.image);
-      final all = harness.store.totalBytes();
+      final images = harness.store.kind(MediaKind.image).totalBytes();
+      final all = harness.store.all.totalBytes();
 
       // Assert
       expect(usage, const [
@@ -116,27 +116,27 @@ void main() {
       final harness = await StoreHarness.start();
 
       // Act
-      final entries = harness.store.entries();
+      final entries = harness.store.all.get();
 
       // Assert
       expect(entries, isEmpty);
       expect(harness.store.usage(), isEmpty);
-      expect(harness.store.totalBytes(), 0);
+      expect(harness.store.all.totalBytes(), 0);
     });
   });
 
-  group('clear', () {
+  group('delete', () {
     test('deletes every medium and its file', () async {
       // Arrange
       final harness = await StoreHarness.start();
-      final image = await harness.keep(mediaAt('a.png'));
-      final video = await harness.keep(mediaAt('b.mp4', kind: MediaKind.video));
+      final image = await harness.keep(mediaAt(path: 'a.png'));
+      final video = await harness.keep(mediaAt(path: 'b.mp4', kind: MediaKind.video));
 
       // Act
-      await harness.store.clear();
+      await harness.store.all.delete();
 
       // Assert
-      expect(harness.entries.count(), 0);
+      expect(harness.entries.all.count(), 0);
       expect(await harness.hasFileOf(image), isFalse);
       expect(await harness.hasFileOf(video), isFalse);
     });
@@ -144,41 +144,41 @@ void main() {
     test('of a kind leaves the media of the other kinds', () async {
       // Arrange
       final harness = await StoreHarness.start();
-      final image = await harness.keep(mediaAt('a.png'));
-      final video = await harness.keep(mediaAt('b.mp4', kind: MediaKind.video));
+      final image = await harness.keep(mediaAt(path: 'a.png'));
+      final video = await harness.keep(mediaAt(path: 'b.mp4', kind: MediaKind.video));
 
       // Act
-      await harness.store.clear(kind: MediaKind.image);
+      await harness.store.kind(MediaKind.image).delete();
 
       // Assert
-      expect(harness.entries.find(image.id), isNull);
+      expect(harness.entries.key(image.id).get(), isNull);
       expect(await harness.hasFileOf(image), isFalse);
-      expect(harness.entries.find(video.id), isNotNull);
+      expect(harness.entries.key(video.id).get(), isNotNull);
       expect(await harness.hasFileOf(video), isTrue);
     });
 
     test('deletes more media than one batch holds', () async {
       // Arrange
       final harness = await StoreHarness.start();
-      harness.entries.saveAll([
-        for (var index = 0; index < NetworkMediaStore.batchSize * 2 + 1; index++) mediaAt('$index.png'),
+      harness.entries.all.save([
+        for (var index = 0; index < NetworkMediaStore.batchSize * 2 + 1; index++) mediaAt(path: '$index.png'),
       ]);
 
       // Act
-      await harness.store.clear();
+      await harness.store.all.delete();
 
       // Assert
-      expect(harness.entries.count(), 0);
+      expect(harness.entries.all.count(), 0);
     });
 
     test('tells the app every medium it deleted', () async {
       // Arrange
       final harness = await StoreHarness.start();
-      final image = await harness.keep(mediaAt('a.png'));
+      final image = await harness.keep(mediaAt(path: 'a.png'));
       final removals = _followRemovals();
 
       // Act
-      await harness.store.clear();
+      await harness.store.all.delete();
 
       // Assert
       expect(removals.single.urlsOf(MediaKind.image), [image.uri]);
@@ -186,101 +186,106 @@ void main() {
 
     test('in a browser deletes the rows alone', () async {
       // Arrange
-      final entries = await MediaEntries.inMemory();
-      final store = NetworkMediaStore.of(entries: entries, files: browser.deviceFilesOf);
-      addTearDown(store.close);
-      entries.save(mediaAt('a.png', byteSize: 0));
+      final store = NetworkMediaStore.of(browser.deviceFilesOf);
+      await store.initialize(isInMemory: true);
+      addTearDown(store.dispose);
+      final entries = MediaEntries();
+      await entries.initialize(isInMemory: true);
+      addTearDown(entries.dispose);
+      entries.save(mediaAt(path: 'a.png', byteSize: 0));
 
       // Act
-      await store.clear();
+      await store.all.delete();
 
       // Assert
-      expect(entries.count(), 0);
+      expect(entries.all.count(), 0);
     });
   });
 
-  group('remove', () {
+  group('a URL', () {
     test('deletes the medium of a URL and its file', () async {
       // Arrange
       final harness = await StoreHarness.start();
-      final removed = await harness.keep(mediaAt('a.png'));
-      final kept = await harness.keep(mediaAt('b.png'));
+      final removed = await harness.keep(mediaAt(path: 'a.png'));
+      final kept = await harness.keep(mediaAt(path: 'b.png'));
       final removals = _followRemovals();
 
       // Act
-      await harness.store.remove(removed.uri);
+      await harness.store.url(removed.uri).delete();
 
       // Assert
-      expect(harness.entries.find(removed.id), isNull);
+      expect(harness.entries.key(removed.id).get(), isNull);
       expect(await harness.hasFileOf(removed), isFalse);
-      expect(harness.entries.find(kept.id), isNotNull);
+      expect(harness.entries.key(kept.id).get(), isNotNull);
       expect(removals.single.entries.single.id, removed.id);
     });
 
     test('of a URL not stored does nothing', () async {
       // Arrange
       final harness = await StoreHarness.start();
-      await harness.keep(mediaAt('a.png'));
+      await harness.keep(mediaAt(path: 'a.png'));
       final removals = _followRemovals();
 
       // Act
-      await harness.store.remove(Uri.parse('https://example.com/none.png'));
+      await harness.store.url(Uri.parse('https://example.com/none.png')).delete();
 
       // Assert
-      expect(harness.entries.count(), 1);
+      expect(harness.entries.all.count(), 1);
       expect(removals, isEmpty);
     });
   });
 
   group('prune', () {
-    test('pruneExpired deletes the expired media only', () async {
+    test('expired deletes the expired media only', () async {
       // Arrange
       final harness = await StoreHarness.start();
-      final expired = await harness.keep(mediaAt('old.png', expiresAfter: const Duration(days: 1)));
-      final fresh = await harness.keep(mediaAt('new.png', expiresAfter: const Duration(days: 9)));
+      final expired = await harness.keep(mediaAt(path: 'old.png', expiresAfter: const Duration(days: 1)));
+      final fresh = await harness.keep(mediaAt(path: 'new.png', expiresAfter: const Duration(days: 9)));
 
       // Act
-      await withClock(Clock.fixed(start.add(const Duration(days: 2))), harness.store.pruneExpired);
+      await withClock(Clock.fixed(start.add(const Duration(days: 2))), harness.store.expired().delete);
 
       // Assert
-      expect(harness.entries.find(expired.id), isNull);
+      expect(harness.entries.key(expired.id).get(), isNull);
       expect(await harness.hasFileOf(expired), isFalse);
-      expect(harness.entries.find(fresh.id), isNotNull);
+      expect(harness.entries.key(fresh.id).get(), isNotNull);
     });
 
-    test('pruneExpired of a kind leaves the other kinds', () async {
+    test('expired of a kind leaves the other kinds', () async {
       // Arrange
       final harness = await StoreHarness.start();
-      final image = await harness.keep(mediaAt('a.png', expiresAfter: const Duration(days: 1)));
-      final video = await harness.keep(mediaAt('b.mp4', kind: MediaKind.video, expiresAfter: const Duration(days: 1)));
+      final image = await harness.keep(mediaAt(path: 'a.png', expiresAfter: const Duration(days: 1)));
+      final video = await harness.keep(
+        mediaAt(path: 'b.mp4', kind: MediaKind.video, expiresAfter: const Duration(days: 1)),
+      );
 
       // Act
       await withClock(
         Clock.fixed(start.add(const Duration(days: 2))),
-        () => harness.store.pruneExpired(kind: MediaKind.video),
+        () => harness.store.expired(kind: MediaKind.video).delete(),
       );
 
       // Assert
-      expect(harness.entries.find(image.id), isNotNull);
-      expect(harness.entries.find(video.id), isNull);
+      expect(harness.entries.key(image.id).get(), isNotNull);
+      expect(harness.entries.key(video.id).get(), isNull);
     });
 
-    test('pruneOlderThan deletes the media unused for that long', () async {
+    test('olderThan deletes the media unused for that long', () async {
       // Arrange
       final harness = await StoreHarness.start();
-      final unused = await harness.keep(mediaAt('unused.png'));
-      final used = await harness.keep(mediaAt('used.png', usedAfter: const Duration(days: 25)));
+      final unused = await harness.keep(mediaAt(path: 'unused.png'));
+      final used = await harness.keep(mediaAt(path: 'used.png', usedAfter: const Duration(days: 25)));
 
       // Act
       await withClock(
         Clock.fixed(start.add(const Duration(days: 31))),
-        () => harness.store.pruneOlderThan(const Duration(days: 30)),
+        () => harness.store.olderThan(age: const Duration(days: 30)).delete(),
       );
 
       // Assert
-      expect(harness.entries.find(unused.id), isNull);
+      expect(harness.entries.key(unused.id).get(), isNull);
       expect(await harness.hasFileOf(unused), isFalse);
-      expect(harness.entries.find(used.id), isNotNull);
+      expect(harness.entries.key(used.id).get(), isNotNull);
       expect(await harness.hasFileOf(used), isTrue);
     });
 
@@ -288,46 +293,138 @@ void main() {
         'fit', () async {
       // Arrange
       final harness = await StoreHarness.start();
-      final oldest = await harness.keep(mediaAt('1.png', byteSize: 100));
-      final middle = await harness.keep(mediaAt('2.png', byteSize: 100, usedAfter: const Duration(hours: 1)));
-      final newest = await harness.keep(mediaAt('3.png', byteSize: 100, usedAfter: const Duration(hours: 2)));
+      final oldest = await harness.keep(mediaAt(path: '1.png', byteSize: 100));
+      final middle = await harness.keep(mediaAt(path: '2.png', byteSize: 100, usedAfter: const Duration(hours: 1)));
+      final newest = await harness.keep(mediaAt(path: '3.png', byteSize: 100, usedAfter: const Duration(hours: 2)));
 
       // Act
       await harness.store.keepUnder(maxBytes: 150);
 
       // Assert
-      expect(harness.entries.find(oldest.id), isNull);
-      expect(harness.entries.find(middle.id), isNull);
-      expect(harness.entries.find(newest.id), isNotNull);
-      expect(harness.store.totalBytes(), 100);
+      expect(harness.entries.key(oldest.id).get(), isNull);
+      expect(harness.entries.key(middle.id).get(), isNull);
+      expect(harness.entries.key(newest.id).get(), isNotNull);
+      expect(harness.store.all.totalBytes(), 100);
     });
 
     test('keepUnder of a kind counts and deletes that kind only', () async {
       // Arrange
       final harness = await StoreHarness.start();
-      final video = await harness.keep(mediaAt('a.mp4', kind: MediaKind.video, byteSize: 1000));
-      final image = await harness.keep(mediaAt('b.png', byteSize: 100, usedAfter: const Duration(hours: 1)));
+      final video = await harness.keep(mediaAt(path: 'a.mp4', kind: MediaKind.video, byteSize: 1000));
+      final image = await harness.keep(mediaAt(path: 'b.png', byteSize: 100, usedAfter: const Duration(hours: 1)));
 
       // Act
       await harness.store.keepUnder(maxBytes: 50, kind: MediaKind.image);
 
       // Assert
-      expect(harness.entries.find(image.id), isNull);
-      expect(harness.entries.find(video.id), isNotNull);
+      expect(harness.entries.key(image.id).get(), isNull);
+      expect(harness.entries.key(video.id).get(), isNotNull);
     });
 
     test('keepUnder already under the budget deletes nothing', () async {
       // Arrange
       final harness = await StoreHarness.start();
-      await harness.keep(mediaAt('a.png', byteSize: 100));
+      await harness.keep(mediaAt(path: 'a.png', byteSize: 100));
       final removals = _followRemovals();
 
       // Act
       await harness.store.keepUnder(maxBytes: 100);
 
       // Assert
-      expect(harness.entries.count(), 1);
+      expect(harness.entries.all.count(), 1);
       expect(removals, isEmpty);
+    });
+  });
+  group('selectors', () {
+    test('a URL gives its medium, and null once deleted', () async {
+      // Arrange
+      final harness = await StoreHarness.start();
+      final image = await harness.keep(mediaAt(path: 'a.png'));
+
+      // Act
+      final before = harness.store.url(image.uri).get();
+      await harness.store.url(image.uri).delete();
+
+      // Assert
+      expect(before, StoredMedia.of(image));
+      expect(harness.store.url(image.uri).get(), isNull);
+      expect(harness.store.url(image.uri).exists(), isFalse);
+    });
+
+    test('a kind counts its media alone', () async {
+      // Arrange
+      final harness = await StoreHarness.start();
+      await harness.keep(mediaAt(path: 'a.png'));
+      await harness.keep(mediaAt(path: 'b.mp4', kind: MediaKind.video));
+
+      // Act
+      final videos = harness.store.kind(MediaKind.video).count();
+
+      // Assert
+      expect(videos, 1);
+      expect(harness.store.all.count(), 2);
+    });
+
+    test('expired lists, counts and measures the expired media only', () async {
+      // Arrange
+      final harness = await StoreHarness.start();
+      final expired = await harness.keep(mediaAt(path: 'old.png', byteSize: 7, expiresAfter: const Duration(days: 1)));
+      await harness.keep(mediaAt(path: 'new.png', expiresAfter: const Duration(days: 9)));
+
+      // Act
+      final selection = harness.store.expired();
+      final read = withClock(Clock.fixed(start.add(const Duration(days: 2))), selection.get);
+      final count = withClock(Clock.fixed(start.add(const Duration(days: 2))), selection.count);
+      final bytes = withClock(Clock.fixed(start.add(const Duration(days: 2))), selection.totalBytes);
+
+      // Assert
+      expect(read, [StoredMedia.of(expired)]);
+      expect(count, 1);
+      expect(bytes, 7);
+    });
+
+    test('olderThan lists the media unused for that long, the one used least recently first', () async {
+      // Arrange
+      final harness = await StoreHarness.start();
+      final oldest = await harness.keep(mediaAt(path: 'a.png'));
+      final old = await harness.keep(mediaAt(path: 'b.png', usedAfter: const Duration(days: 1)));
+      await harness.keep(mediaAt(path: 'c.png', usedAfter: const Duration(days: 40)));
+
+      // Act
+      final read = withClock(
+        Clock.fixed(start.add(const Duration(days: 35))),
+        () => harness.store.olderThan(age: const Duration(days: 30)).get(),
+      );
+
+      // Assert
+      expect(read, [StoredMedia.of(oldest), StoredMedia.of(old)]);
+    });
+  });
+
+  group('setup', () {
+    test('isInitialized turns true once initialize completes, and false after dispose', () async {
+      // Arrange
+      final store = NetworkMediaStore.of(browser.deviceFilesOf);
+
+      // Act
+      await store.initialize(isInMemory: true);
+      final isInitialized = store.isInitialized.value;
+      await store.dispose();
+
+      // Assert
+      expect(isInitialized, isTrue);
+      expect(store.isInitialized.value, isFalse);
+    });
+
+    test('a selector before initialize throws a NotInitializedError', () {
+      // Arrange
+      final store = NetworkMediaStore.of(browser.deviceFilesOf);
+
+      // Act
+      StoredMediaSelection read() => store.all;
+
+      // Assert
+      expect(read, throwsA(isA<NotInitializedError>()));
     });
   });
 }

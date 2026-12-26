@@ -33,18 +33,18 @@ import 'package:meta/meta.dart';
 /// One medium kept on the device, as a screen of the services lists it:
 /// where it came from, what it is, the room it takes and its dates.
 ///
-/// `NetworkMediaStore.entries` gives them, to show what the app keeps or
+/// The selections of `NetworkMediaStore` give them, to show what the app keeps or
 /// to pick one to remove:
 ///
 /// ```dart
-/// for (final media in store.entries(kind: MediaKind.image)) {
+/// for (final media in store.kind(MediaKind.image).get()) {
 ///   print('${media.url}: ${media.byteSize} bytes, used ${media.lastUsedAt}');
 /// }
 /// ```
 @immutable
 final class StoredMedia {
   /// The URL the medium was asked for, before any redirect, which
-  /// `NetworkMediaStore.remove` takes back.
+  /// `NetworkMediaStore.url` takes back.
   final Uri url;
 
   /// What the medium is: an image, a video, a sound, a document or

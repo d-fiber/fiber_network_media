@@ -45,12 +45,13 @@ void main() {
   late MediaSeed seed;
 
   setUp(() async {
-    seed = await MediaSeed.open(DateTime.now().toUtc());
-    await seed.keep('a.png', kind: MediaKind.image, byteSize: 10);
-    await seed.keep('c.mp4', kind: MediaKind.video, byteSize: 50);
+    seed = MediaSeed(DateTime.now().toUtc());
+    await seed.initialize();
+    await seed.keep(path: 'a.png', kind: MediaKind.image, byteSize: 10);
+    await seed.keep(path: 'c.mp4', kind: MediaKind.video, byteSize: 50);
   });
 
-  tearDown(() => seed.close());
+  tearDown(() => seed.dispose());
 
   Widget page() => MaterialApp(
     home: StoragePage(settings: StorageSettings(store: seed.store)),

@@ -31,31 +31,30 @@ import 'package:fiber_services_network_media/fiber_services_network_media.dart';
 
 final class StorageSettings {
   final Duration unusedFor;
-
   final int maxBytes;
-
   final NetworkMediaStore _store;
 
   const StorageSettings({required this._store, this.unusedFor = const Duration(days: 30), this.maxBytes = 200000000});
 
   List<MediaUsage> usage() => _store.usage();
 
-  int get totalBytes => _store.totalBytes();
+  int get totalBytes => _store.all.totalBytes();
 
   List<StoredMedia> largest({int count = 5}) =>
-      (_store.entries()..sort((a, b) => b.byteSize.compareTo(a.byteSize))).take(count).toList();
+      (_store.all.get()..sort((a, b) => b.byteSize.compareTo(a.byteSize))).take(count).toList();
 
-  Future<void> clear(MediaKind kind) => _store.clear(kind: kind);
+  Future<void> clear({MediaKind? kind}) => switch (kind) {
+    final kind? => _store.kind(kind).delete(),
+    null => _store.all.delete(),
+  };
 
-  Future<void> clearAll() => _store.clear();
-
-  Future<void> remove(Uri url) => _store.remove(url);
+  Future<void> remove(Uri url) => _store.url(url).delete();
 
   Future<void> trim() async {
-    await _store.pruneExpired();
-    await _store.pruneOlderThan(unusedFor);
+    await _store.expired().delete();
+    await _store.olderThan(age: unusedFor).delete();
     await _store.keepUnder(maxBytes: maxBytes);
   }
 
-  void close() => _store.close();
+  Future<void> dispose() => _store.dispose();
 }

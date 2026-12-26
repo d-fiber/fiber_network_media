@@ -30,8 +30,9 @@
 import 'dart:math';
 
 import 'package:clock/clock.dart';
-import 'package:fiber_network_media/src/caching/media_cache_entries.dart';
+import 'package:fiber_network_media/src/entry/media_cache_entries.dart';
 import 'package:fiber_network_media/src/entry/media_entry.dart';
+import 'package:fiber_network_media/src/entry/media_entry_selection.dart';
 import 'package:fiber_network_media/src/entry/media_file_name.dart';
 import 'package:fiber_network_media/src/entry/media_key.dart';
 import 'package:fiber_network_media/src/kind/media_kind.dart';
@@ -107,17 +108,14 @@ final class MediaEviction {
     var kept = 0;
     while (!_isStopped) {
       final limit = kept + batchSize;
-      final batch = entries.expired(now: clock.now(), limit: limit, kind: kind);
+      final batch = _evicted.expired(now: clock.now(), limit: limit);
       final expired = [
         for (final entry in batch)
           if (!isInUse(entry.id)) entry,
       ];
       kept = batch.length - expired.length;
-      if (expired.isNotEmpty) {
-        await forget(expired);
-      } else if (batch.length < limit) {
-        return;
-      }
+      if (expired.isEmpty && batch.length < limit) return;
+      if (expired.isNotEmpty) await forget(expired);
     }
   }
 
@@ -147,11 +145,11 @@ final class MediaEviction {
   /// use: the next batch reads past them, so that a list of shown media
   /// longer than a batch never stops the eviction of the media after it.
   Future<void> keepUnder({required int maxBytes, MediaKey? spared}) async {
-    var total = entries.totalBytes(kind: kind);
+    var total = _evicted.totalBytes();
     var kept = 0;
     while (!_isStopped && total > maxBytes) {
       final limit = kept + batchSize;
-      final batch = entries.leastRecentlyUsed(limit: limit, kind: kind);
+      final batch = _evicted.oldestUsed(limit);
       final evicted = <MediaEntry>[];
       kept = 0;
       for (final entry in batch) {
@@ -163,31 +161,34 @@ final class MediaEviction {
           total -= entry.byteSize;
         }
       }
-      if (evicted.isNotEmpty) {
-        await forget(evicted);
-      } else if (batch.length < limit) {
-        return;
-      }
+      if (evicted.isEmpty && batch.length < limit) return;
+      if (evicted.isNotEmpty) await forget(evicted);
     }
   }
 
   /// Deletes [forgotten], then their files.
   Future<void> forget(List<MediaEntry> forgotten) async {
-    entries.delete([for (final entry in forgotten) entry.id]);
-    await files.delete([for (final entry in forgotten) entry.fileName]);
+    entries.keys(forgotten.map((entry) => entry.id).toList()).delete();
+    await files.delete(forgotten.map((entry) => entry.fileName).toList());
   }
 
   /// The names of [batch] that no entry holds and whose medium is not in
   /// use now.
   List<MediaFileName> _orphansOf(List<MediaFileName> batch) {
     final held = {
-      ...entries.fileNamesOf([for (final name in batch) ?name.key]),
+      ...entries.keys([for (final name in batch) ?name.key]).fileNames(),
     };
     return [
       for (final name in batch)
         if (!held.contains(name) && !_isNameInUse(name)) name,
     ];
   }
+
+  /// The entries of [kind], or every entry when it is `null`.
+  MediaEntrySelection get _evicted => switch (kind) {
+    final kind? => entries.kind(kind),
+    null => entries.all,
+  };
 
   bool _isNameInUse(MediaFileName name) {
     final key = name.key;

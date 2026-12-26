@@ -36,9 +36,7 @@ import 'package:fiber_network_media_example/src/video.dart';
 
 final class VideoShelf {
   final int maxBytes;
-
   final Duration keepFor;
-
   final MediaEntries _entries;
   final MediaFiles _files;
   late final MediaEviction _eviction = MediaEviction(
@@ -50,28 +48,22 @@ final class VideoShelf {
   late final StreamSubscription<MediaRemoval> _removals;
   MediaKey? _playing;
 
-  VideoShelf({
-    required this._entries,
-    required this._files,
-    required this.maxBytes,
-    this.keepFor = const Duration(days: 30),
-  }) {
+  VideoShelf({required this.maxBytes, MediaFiles? files, this.keepFor = const Duration(days: 30)})
+    : _entries = MediaEntries(),
+      _files = files ?? MediaFiles.ofKind(MediaKind.video) {
     _removals = mediaRemovals.listen(_forget);
   }
 
-  static Future<VideoShelf> open({required int maxBytes}) async {
-    final shelf = VideoShelf(
-      entries: await MediaEntries.open(),
-      files: MediaFiles.ofKind(MediaKind.video),
-      maxBytes: maxBytes,
-    );
-    await shelf.prepare();
-    return shelf;
-  }
+  Observable<bool> get isInitialized => _entries.isInitialized;
 
   Uri? get playing {
     final key = _playing;
-    return key == null ? null : _entries.find(key)?.uri;
+    return key == null ? null : _entries.key(key).get()?.uri;
+  }
+
+  Future<void> initialize({bool isInMemory = false}) async {
+    await _entries.initialize(isInMemory: isInMemory);
+    await prepare();
   }
 
   Future<void> prepare() async {
@@ -107,30 +99,27 @@ final class VideoShelf {
   }
 
   String? play(Uri url) {
-    final entry = _entries.findByUrl(url);
+    final entry = _entries.url(url).get();
     final now = clock.now();
     if (entry == null || entry.isExpiredAt(now)) return null;
-    _entries.markUsed(keys: [entry.id], at: now);
+    _entries.keys([entry.id]).markUsed(now);
     _playing = entry.id;
     return _files.pathOf(entry.fileName);
   }
 
   void stop() => _playing = null;
 
-  List<MediaEntry> saved() => _entries
-      .leastRecentlyUsed(
-        limit: _entries.count(kind: MediaKind.video),
-        kind: MediaKind.video,
-      )
-      .reversed
-      .toList();
+  List<MediaEntry> saved() {
+    final videos = _entries.kind(MediaKind.video);
+    return videos.oldestUsed(videos.count()).reversed.toList();
+  }
 
-  int get totalBytes => _entries.totalBytes(kind: MediaKind.video);
+  int get totalBytes => _entries.kind(MediaKind.video).totalBytes();
 
-  Future<void> close() async {
+  Future<void> dispose() async {
     _eviction.stop();
     await _removals.cancel();
-    _entries.close();
+    await _entries.dispose();
   }
 
   void _forget(MediaRemoval removal) {

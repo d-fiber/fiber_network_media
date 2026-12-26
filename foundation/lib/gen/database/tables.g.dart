@@ -4,7 +4,6 @@
 // ignore_for_file: type=lint, invalid_use_of_internal_member, invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
 
 import 'package:fiber_database/fiber_database.dart' as db;
-import 'package:sqlite3/common.dart' as sql;
 import 'package:fiber_network_media/src/entry/drop_video_entries.dart';
 import 'package:fiber_network_media/src/entry/media_entry.dart';
 import 'package:fiber_network_media/src/entry/media_extras.dart';
@@ -12,39 +11,19 @@ import 'package:fiber_network_media/src/entry/media_file_name.dart';
 import 'package:fiber_network_media/src/entry/media_key.dart';
 import 'package:fiber_network_media/src/kind/media_kind.dart';
 
-/// The tables of this package: open them once with [open], then read and write each table through its getter.
+/// The tables of this package: build them, await [initialize] once, then read and write each table through its getter.
 final class NetworkMediaCacheTables extends db.ModuleDatabase {
-  NetworkMediaCacheTables._(super.lease);
+  /// The tables of this package, which read nothing until [initialize].
+  NetworkMediaCacheTables() : super(module);
 
   /// The module of these tables, whose versions are recorded in `lib/gen/database/schema.g.dart`.
   static const db.DatabaseModule module = _NetworkMediaCacheModule();
-
-  /// Opens the tables, bringing them up to date first; [close] releases them.
-  ///
-  /// [database] and [keys] replace the file and the system key store in a test.
-  ///
-  /// [clock] replaces the time the tables read (`@CreatedAt`, `@UpdatedAt`, expiry, trash), in a test.
-  static Future<NetworkMediaCacheTables> open({
-    sql.CommonDatabase? database,
-    db.DatabaseKeyStore keys = const db.DatabaseKeyStore.secure(),
-    db.DatabaseClock clock = db.systemClock,
-  }) async =>
-      NetworkMediaCacheTables._(await db.Database.open(module: module, database: database, keys: keys, clock: clock))
-        .._purgeExpired();
-
-  /// Opens the tables on an empty database in memory, for a test.
-  ///
-  /// [clock] replaces the time the tables read (`@CreatedAt`, `@UpdatedAt`, expiry, trash), in a test.
-  static Future<NetworkMediaCacheTables> inMemory({db.DatabaseClock? clock}) async =>
-      NetworkMediaCacheTables._(await db.ModuleDatabase.leaseInMemory(module, clock: clock)).._purgeExpired();
 
   @override
   List<String> get tableNames => const ['network_media_cache_entries'];
 
   @override
   List<db.NodeShape<Object>> get tableShapes => const [_mediaEntryShape];
-
-  void _purgeExpired() {}
 
   /// The table of [MediaEntry].
   late final db.TableClient<MediaEntry, MediaKey, MediaEntryWhere, MediaEntryUpdates, MediaEntry> entries =

@@ -100,7 +100,7 @@ void main() {
     final url = harness.server.url('/cover.png');
     await _decode(CachedImageProvider(url: url));
     final entry = harness.entries.url(url).get()!;
-    harness.entries.keys([entry.id]);
+    harness.entries.keys([entry.id]).delete();
 
     // Act
     announceMediaRemoval(MediaRemoval([entry]));
